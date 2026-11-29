@@ -208,12 +208,18 @@ function finders(cfg, settings) {
     },
     async invoice(q) {
       const { rows } = await q(
-        `select o.id, o.order_number, o.contact_name, ${last10sql('o.contact_phone')} as phone from orders o
+        `select o.id, o.order_number, o.contact_name, o.total_paise, ${last10sql('o.contact_phone')} as phone,
+                (select string_agg(i.product_name || ' – ' || trim(to_char(i.pack_kg, 'FM999')) || ' kg × ' || i.quantity, ', ' order by i.product_name)
+                   from order_items i where i.order_id = o.id) as items
+           from orders o
           where o.payment_status in ('paid', 'partially_refunded') and o.status <> 'cancelled'
             and coalesce(o.contact_email, '') = '' and o.placed_at > now() - interval '${LAUNCH_WINDOW_DAYS} days'
             and exists (select 1 from invoices v where v.order_id = o.id)
             and not exists (select 1 from whatsapp_outbox x where x.order_id = o.id and x.via = 'cloud:order_thank_you' and x.status = 'sent')`)
-      return rows.map((r) => ({ phone: r.phone, ref: `invoice:${r.id}`, vals: { body: [first(r.contact_name), r.order_number], buttons: { 0: `invoice-${r.order_number}.${r.id}` } } }))
+      // Body: name, order number, what they bought, the total (the English template uses the first two).
+      return rows.map((r) => ({ phone: r.phone, ref: `invoice:${r.id}`, vals: {
+        body: [first(r.contact_name), r.order_number, String(r.items || 'அரிசி').slice(0, 200), formatInr(r.total_paise)],
+        buttons: { 0: `invoice-${r.order_number}.${r.id}` } } }))
     },
     async review(q) {
       const { rows } = await q(

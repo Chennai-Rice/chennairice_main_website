@@ -762,7 +762,7 @@ test('invoice on WhatsApp in Tamil: the Tamil draft passes Meta rules and is sen
     const inserted = []
     const query = async (sql, params) => {
       if (/from wa_templates where status = 'APPROVED'/.test(sql)) return { rows: approvedLangs.map((language) => ({ name: 'order_invoice', category: 'UTILITY', language })) }
-      if (/from orders o/.test(sql) && /contact_email/.test(sql)) return { rows: [{ id: '6f1c2e8a-1b2c-4d3e-8f9a-0b1c2d3e4f5a', order_number: 'CR-20261128-FX93K', contact_name: 'Test Buyer', phone: '9876543210' }] }
+      if (/from orders o/.test(sql) && /contact_email/.test(sql)) return { rows: [{ id: '6f1c2e8a-1b2c-4d3e-8f9a-0b1c2d3e4f5a', order_number: 'CR-20261128-FX93K', contact_name: 'Test Buyer', phone: '9876543210', total_paise: 72020, items: 'Kitchidi Ponni Rice – 5 kg × 1' }] }
       if (/insert into wa_queue/.test(sql)) { inserted.push(params); return { rowCount: 1, rows: [] } }
       return { rows: [], rowCount: 0 }
     }
@@ -772,6 +772,14 @@ test('invoice on WhatsApp in Tamil: the Tamil draft passes Meta rules and is sen
   const both = await run(['en', 'ta'])
   assert.deepEqual(both.queued, { invoice: 1 })
   assert.deepEqual([both.inserted[0][1], both.inserted[0][2], both.inserted[0][6]], ['order_invoice', 'utility', 'ta'])
+  // Name, order, items, total: the Tamil template fills all four, the English one its two.
+  const vals = JSON.parse(both.inserted[0][3])
+  assert.deepEqual(vals.body, ['Test', 'CR-20261128-FX93K', 'Kitchidi Ponni Rice – 5 kg × 1', '₹720.20'])
+  const { sendComponents } = await import('../lib/wa/admin.js')
+  const en = STARTER_TEMPLATES.find((x) => x.name === 'order_invoice' && x.language === 'en')
+  assert.equal(sendComponents(ta, vals).find((c) => c.type === 'body').parameters.length, 4)
+  assert.equal(sendComponents(en, vals).find((c) => c.type === 'body').parameters.length, 2)
+  assert.match(ta.body.text, /அரிசி வாங்கியதற்கு மிக்க நன்றி/)
   assert.equal((await run(['ta'])).inserted[0][6], 'ta')
   assert.equal((await run(['en'])).inserted[0][6], 'en')
   assert.deepEqual((await run([])).queued, {})
