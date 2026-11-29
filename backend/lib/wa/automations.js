@@ -397,7 +397,10 @@ export async function runWhatsAppAutomations({ query = defaultQuery, only = null
 export async function testAutomation(key, phone, staff, { query = defaultQuery } = {}) {
   const cfg = await getAutomations(query)
   if (!cfg[key]) return { error: 'unknown' }
-  const { rows: [t] } = await query(`select * from wa_templates where name = $1 and status = 'APPROVED'`, [cfg[key].template])
+  // The language customers get: the automation's own (the invoice in Tamil) when approved, else English.
+  const { rows: [t] } = await query(
+    `select * from wa_templates where name = $1 and status = 'APPROVED'
+      order by (language = $2) desc, (language = 'en') desc limit 1`, [cfg[key].template, AUTOMATIONS[key].language || 'en'])
   if (!t) return { error: `The template ${cfg[key].template} is not approved yet.` }
   const { sendTemplate } = await import('./admin.js')
   const wamid = await sendTemplate(phone, t, {}, { source: 'test', staff, query })
