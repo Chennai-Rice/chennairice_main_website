@@ -1766,7 +1766,10 @@ ol.pdp-journey-track { list-style: none; margin: 0; padding: 0; }
 .pdp-review .pdp-review-by { color: #5c4b3b; font-size: 0.92rem; }
 /* Even grid: 3 cards a row on desktop, 2 on tablet, 1 on phone; cards in a row share one height,
    the text sits at the top and the name lines up at the bottom of every card. */
-.pdp-reviews-list { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: stretch; }
+.pdp-reviews-list { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: stretch; gap: 20px; }
+.pdp-reviews-list .pdp-review { padding: 20px 22px; }
+.pdp-review .pdp-reviews-stars { display: block; line-height: 1; }
+.pdp-review .pdp-review-text { margin-top: 12px; }
 @media (max-width: 900px) { .pdp-reviews-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 600px) { .pdp-reviews-list { grid-template-columns: minmax(0, 1fr); } }
 .pdp-review { display: flex; flex-direction: column; }
