@@ -1,4 +1,21 @@
-import React from "react";
+import React, { useState } from "react";
+
+/** A long review shows its first lines with "Read more"; the button opens or closes the rest. */
+const LONG_REVIEW = 220;
+function ReviewText({ text }) {
+  const [open, setOpen] = useState(false);
+  const long = String(text).length > LONG_REVIEW;
+  return (
+    <>
+      <p className={long && !open ? "pdp-review-text is-clamped" : "pdp-review-text"}>{text}</p>
+      {long && (
+        <button type="button" className="pdp-review-more" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+          {open ? "Read less" : "Read more"}
+        </button>
+      )}
+    </>
+  );
+}
 
 /**
  * "Customer reviews" on a product page: the genuine published reviews of this product (GET /api/reviews,
@@ -20,7 +37,7 @@ export default function ProductReviews({ reviews, average, riceName }) {
           {written.slice(0, 10).map((r, i) => (
             <li key={i} className="pdp-review">
               <span className="pdp-reviews-stars" aria-label={`${r.rating} out of 5 stars`}>{stars(r.rating)}</span>
-              <p>{r.text}</p>
+              <ReviewText text={r.text} />
               <p className="pdp-review-by">— {r.name || "Customer"}{r.city ? `, ${r.city}` : ""}</p>
             </li>
           ))}

@@ -210,6 +210,26 @@ test('product page: real reviews of this rice only, shown on the page and as sta
   expect(data.offers[0]).toMatchObject({ '@type': 'Offer', priceCurrency: 'INR', hasMerchantReturnPolicy: { merchantReturnDays: 7 } })
 })
 
+test('product page: a long review is cut short with Read more, which opens and closes it', async ({ page, tracking }) => {
+  void tracking
+  const long = 'Very good taste of rice and all my family members loved it. '.repeat(8).trim()
+  await page.route('**/api/reviews', (route) => route.fulfill({ json: { average: 5, count: 2, reviews: [
+    { name: 'Long Writer', city: 'Chennai', rating: 5, text: long, products: 'Kitchidi Ponni Rice' },
+    { name: 'Short Writer', city: 'Erode', rating: 5, text: 'Soft rice.', products: 'Kitchidi Ponni Rice' },
+  ] } }))
+  await page.goto('/products/kitchidi-ponni-rice')
+  const longCard = page.locator('.pdp-review', { hasText: 'Long Writer' })
+  const text = longCard.locator('.pdp-review-text')
+  await expect(text).toHaveClass(/is-clamped/)
+  const clamped = (await text.boundingBox()).height
+  await longCard.getByRole('button', { name: 'Read more' }).click()
+  await expect(text).not.toHaveClass(/is-clamped/)
+  expect((await text.boundingBox()).height).toBeGreaterThan(clamped)
+  await longCard.getByRole('button', { name: 'Read less' }).click()
+  await expect(text).toHaveClass(/is-clamped/)
+  await expect(page.locator('.pdp-review', { hasText: 'Short Writer' }).getByRole('button')).toHaveCount(0)
+})
+
 test('product page with no reviews: no review section and no stars', async ({ page, tracking }) => {
   void tracking
   await page.goto('/products/special-rajabhogam-rice')
