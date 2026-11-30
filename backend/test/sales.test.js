@@ -4536,6 +4536,15 @@ test('WhatsApp Inbox filters: New (first message in 24 hours) and Replied (wrote
   assert.deepEqual(camp.chats.map((c) => c.phone).filter((p) => p.startsWith('97666')), ['9766600002'])
   const ct = camp.campaigns.find((c) => c.name === 'chennai_traders')
   assert.ok(ct && ct.people >= 1 && ct.replied >= 1, JSON.stringify(camp.campaigns))
+  // Date-wise (30 Nov 2026): chats with a message on those India days (both ends included, either order, junk ignored).
+  const istDay = (back) => new Date(Date.now() + 330 * 60000 - back * 864e5).toISOString().slice(0, 10)
+  const on = async (from, to) => (await listChats({ view: 'all', status: 'all', from, to }, staff)).chats.map((c) => c.phone).filter((p) => p.startsWith('97666')).sort()
+  assert.deepEqual(await on(istDay(5), istDay(5)), ['9766600003'])
+  assert.deepEqual(await on(istDay(2), istDay(2)), ['9766600002'])
+  assert.deepEqual(await on(istDay(10), istDay(2)), ['9766600002', '9766600003'])
+  assert.deepEqual(await on(istDay(2), istDay(10)), ['9766600002', '9766600003'])
+  assert.deepEqual(await on(istDay(3), ''), [])
+  assert.deepEqual(await on('junk', 'x'), ['9766600001', '9766600002', '9766600003'])
 })
 
 test('Lead form: Instant Form leads are copied from Sales Daddy once, saved as source lead_form and sent to the NeoDove Meta campaign', async () => {
