@@ -8,7 +8,7 @@ import QuantitySelector from "../components/QuantitySelector.jsx";
 import ProductTabs, { ProductAbout } from "../components/ProductTabs.jsx";
 import JourneyRoad from "../components/JourneyRoad.jsx";
 import "../components/journeyroad.css";
-import RecipeTeaser from "../components/RecipeTeaser.jsx";
+import RecipeTeaser, { photoFor } from "../components/RecipeTeaser.jsx";
 import RelatedProducts from "../components/RelatedProducts.jsx";
 import ProductReviews from "../components/ProductReviews.jsx";
 import { packOffers, productReviews, reviewSchema, averageRating } from "../../productSchema.js";
@@ -217,6 +217,16 @@ export default function ProductDetailPage() {
   const festive = id === "kitchidi-ponni-rice";
   const headName = seo?.name || product.name;
   const riceName = /rice$/i.test(headName) ? headName : `${headName} Rice`;
+  // "From Paddy to Pack" on each rice's own page (owner, 30 Nov 2026): Packing shows this rice's own bag,
+  // Customer shows the first dish this rice is best for (the same photo as "Best Dishes to Cook with").
+  const firstDish = seo?.dishes?.[0];
+  const journeySteps = GRAIN_JOURNEY.map((step) => {
+    if (step.title === "Packing" && product.image) {
+      return { ...step, image: product.image, fit: "contain", text: `Finished ${riceName} is checked once more, then packed and sealed in its own bag for dispatch.` };
+    }
+    if (step.title === "Customer" && firstDish) return { ...step, image: photoFor(firstDish) };
+    return step;
+  });
 
   return (
     <SiteLayout skipTo="pdp-main" skipLabel="Skip to product">
@@ -401,7 +411,7 @@ export default function ProductDetailPage() {
             <span className="pdp-section-eyebrow">From Field to Family</span>
             <h2>From Paddy to Pack: How Rice Is Made</h2>
           </div>
-          <JourneyRoad steps={GRAIN_JOURNEY} />
+          <JourneyRoad steps={journeySteps} />
         </section>
 
         <section className="pdp-section">

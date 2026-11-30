@@ -230,6 +230,19 @@ test('product page: a long review is cut short with Read more, which opens and c
   await expect(page.locator('.pdp-review', { hasText: 'Short Writer' }).getByRole('button')).toHaveCount(0)
 })
 
+test('From Paddy to Pack: Packing shows this rice\'s own bag and Customer its own dish, also after moving to another rice', async ({ page, tracking }) => {
+  void tracking
+  await page.goto('/products/kitchidi-ponni-rice')
+  const pack = page.locator('.jr-step', { hasText: 'Packing' })
+  await expect(pack.locator('img')).toHaveAttribute('src', /\/assets\/shop\/packs\/kitchidi-ponni-rice-v3\.(png|webp)$/)
+  await expect(pack).toContainText('Finished Kitchidi Ponni Rice is checked once more')
+  const kitchidiDish = await page.locator('.jr-step', { hasText: 'Customer' }).locator('img').getAttribute('src')
+  expect(kitchidiDish).toMatch(/^\/assets\/dishes\//)
+  await page.goto('/products/special-rajabhogam')
+  await expect(pack.locator('img')).toHaveAttribute('src', /\/assets\/shop\/packs\/special-rajabhogam-v2\.(png|webp)$/)
+  await expect(page.locator('.jr-step', { hasText: 'Customer' }).locator('img')).toHaveAttribute('src', /^\/assets\/dishes\//)
+})
+
 test('product page with no reviews: no review section and no stars', async ({ page, tracking }) => {
   void tracking
   await page.goto('/products/special-rajabhogam-rice')

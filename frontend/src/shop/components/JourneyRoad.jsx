@@ -17,8 +17,8 @@ export default function JourneyRoad({ steps }) {
         <ol key={l} className={`jr-lane jr-lane-${l + 1}`} start={l * half + 1}>
           {lane.map((step) => (
             <li key={step.num} className="jr-step">
-              <span className="jr-photo">
-                <Img src={step.image} alt="" aria-hidden="true" loading="lazy" decoding="async" />
+              <span className={step.fit === "contain" ? "jr-photo jr-photo-pack" : "jr-photo"}>
+                <Img key={step.image} src={step.image} alt="" aria-hidden="true" loading="lazy" decoding="async" />
                 <span className="jr-num" aria-hidden="true">{Number(step.num)}</span>
               </span>
               <h3 className="jr-title">{step.title}</h3>

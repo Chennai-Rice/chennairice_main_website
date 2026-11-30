@@ -93,6 +93,9 @@
   transition: transform 0.25s ease;
 }
 .jr-photo img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+/* The product's own bag (Packing step): the whole bag stands in the circle on a soft cream ground. */
+.jr-photo-pack { background: radial-gradient(circle at 50% 45%, #fffaf0 0%, #f3e6cc 100%); }
+.jr-photo-pack img { object-fit: contain; padding: 7%; box-sizing: border-box; border-radius: 0; }
 .jr-step:hover .jr-photo { transform: translateY(-4px) scale(1.04); }
 .jr-num {
   position: absolute;

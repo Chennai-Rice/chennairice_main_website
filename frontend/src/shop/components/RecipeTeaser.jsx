@@ -23,7 +23,7 @@ const PHOTOS = [
 ];
 const FALLBACK_PHOTO = "/assets/shop/gallery/rice-bowl-cooked.jpg";
 
-const photoFor = (dish) => PHOTOS.find((p) => p.match.test(dish))?.image || FALLBACK_PHOTO;
+export const photoFor = (dish) => PHOTOS.find((p) => p.match.test(dish))?.image || FALLBACK_PHOTO;
 
 /**
  * "Best Dishes to Cook with <name> Rice": three dishes per pack, from the SEO
