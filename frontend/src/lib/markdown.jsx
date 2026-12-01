@@ -8,7 +8,7 @@
 //
 // It supports what someone writing about rice actually needs — headings,
 // emphasis, links, lists, quotes, images, code and rules — and deliberately
-// not tables, footnotes or raw HTML. A wider subset would mean a
+// not footnotes or raw HTML. Simple tables (| a | b | with a |---| divider row) are drawn. A wider subset would mean a
 // dependency, and none of it would earn its place here.
 import React from 'react'
 
@@ -136,6 +136,10 @@ const FENCE = /^\s{0,3}```/
 // A line that is only a link, such as [Shop now](https://…) or [**ENTER NOW**](…): drawn as a button.
 const BUTTON = /^\s*(?:\*\*)?\[(?:\*\*)?([^\]]+?)(?:\*\*)?\]\(((?:[^()\s]|\([^()\s]*\))+)\)(?:\*\*)?\s*$/
 
+const TABLE_ROW = /^\s*\|.*\|\s*$/
+const TABLE_DIVIDER = /^\s*\|(\s*:?-{2,}:?\s*\|)+\s*$/
+const tableCells = (row) => row.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim())
+
 /**
  * Turns Markdown into React elements.
  *
@@ -229,6 +233,32 @@ export function renderMarkdown(source) {
       continue
     }
 
+    // Table: a header row, a |---|---| divider row, then body rows. Cells are inline text only.
+    if (TABLE_ROW.test(line) && i + 1 < lines.length && TABLE_DIVIDER.test(lines[i + 1])) {
+      const head = tableCells(line)
+      const rows = []
+      i += 2
+      while (i < lines.length && TABLE_ROW.test(lines[i])) {
+        rows.push(tableCells(lines[i]))
+        i += 1
+      }
+      push(
+        <div key={`b${key}`} className="md-table-wrap">
+          <table className="md-table">
+            <thead>
+              <tr>{head.map((c, n) => <th key={n}>{inline(c)}</th>)}</tr>
+            </thead>
+            <tbody>
+              {rows.map((r, n) => (
+                <tr key={n}>{head.map((_, m) => (m === 0 ? <th key={m} scope="row">{inline(r[m] || '')}</th> : <td key={m}>{inline(r[m] || '')}</td>))}</tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )
+      continue
+    }
+
     // A lone image gets its own figure rather than being wrapped in a
     // paragraph, so it can be sized and centred as a block.
     const lone = /^!\[([^\]]*)\]\(((?:[^()\s]|\([^()\s]*\))+)\)\s*$/.exec(line)
@@ -282,6 +312,7 @@ export function renderMarkdown(source) {
       !RULE.test(lines[i]) &&
       !HEADING.test(lines[i]) &&
       !QUOTE.test(lines[i]) &&
+      !(TABLE_ROW.test(lines[i]) && TABLE_DIVIDER.test(lines[i + 1] || '')) &&
       !BULLET.test(lines[i]) &&
       !NUMBERED.test(lines[i])
     ) {
@@ -313,6 +344,8 @@ export function plainText(source) {
     .replace(/^\s*(?:\*\*)?\[(?:\*\*)?[^\]]+?(?:\*\*)?\]\([^)]*\)(?:\*\*)?\s*$/gm, ' ')
     .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
     .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/^\s*\|(\s*:?-{2,}:?\s*\|)+\s*$/gm, ' ')
+    .replace(/^\s*\|(.*)\|\s*$/gm, (_, row) => ` ${row.replace(/\|/g, ' ')} `)
     .replace(/^#{1,6}\s+/gm, '')
     .replace(/^->\s*|\s*<-$/gm, '')
     .replace(/^\s{0,3}>\s?/gm, '')
