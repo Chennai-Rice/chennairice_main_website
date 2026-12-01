@@ -1764,3 +1764,18 @@ ol.pdp-journey-track { list-style: none; margin: 0; padding: 0; }
 .pdp-review { background: #fffaf0; border: 1px solid #eadfc6; border-radius: 12px; padding: 16px 18px; }
 .pdp-review p { margin: 8px 0 0; line-height: 1.6; }
 .pdp-review .pdp-review-by { color: #5c4b3b; font-size: 0.92rem; }
+/* Even grid: 3 cards a row on desktop, 2 on tablet, 1 on phone; cards in a row share one height,
+   the text sits at the top and the name lines up at the bottom of every card. */
+.pdp-reviews-list { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: stretch; gap: 20px; }
+.pdp-reviews-list .pdp-review { padding: 20px 22px; }
+.pdp-review .pdp-reviews-stars { display: block; line-height: 1; }
+.pdp-review .pdp-review-text { margin-top: 12px; }
+@media (max-width: 900px) { .pdp-reviews-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .pdp-reviews-list { grid-template-columns: minmax(0, 1fr); } }
+.pdp-review { display: flex; flex-direction: column; }
+.pdp-review .pdp-review-by { margin-top: auto; padding-top: 12px; border-top: 1px solid #eadfc6; }
+.pdp-review .pdp-review-text { margin-bottom: 14px; overflow-wrap: anywhere; }
+.pdp-review-more { align-self: flex-start; margin: -6px 0 14px; }
+.pdp-review .pdp-review-text.is-clamped { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; line-clamp: 5; overflow: hidden; }
+.pdp-review-more { margin: 6px 0 0; padding: 0; border: 0; background: none; color: #7a1d2b; font: inherit; font-size: 0.92rem; font-weight: 600; text-decoration: underline; cursor: pointer; }
+.pdp-review-more:hover, .pdp-review-more:focus-visible { color: #5f141f; }

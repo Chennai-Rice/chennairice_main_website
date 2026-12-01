@@ -32,6 +32,18 @@ export async function listChats(f = {}, staff, { query = defaultQuery } = {}) {
   if (str(f.tag)) add(`$? = any(c.tags)`, str(f.tag).toLowerCase())
   // A campaign's own inbox (Nov 2026): only the people who were sent that template (influencer_collab…).
   if (str(f.template)) add(`exists (select 1 from wa_messages t where t.phone = l.phone and t.direction = 'out' and t.template_name = $?)`, str(f.template))
+  // Date-wise (owner, 30 Nov 2026): chats with a message, in or out, on these India days (YYYY-MM-DD, both included).
+  const isDay = (d) => /^\d{4}-\d{2}-\d{2}$/.test(String(d || '')) && !Number.isNaN(Date.parse(d))
+  if (isDay(f.from) || isDay(f.to)) {
+    const from = isDay(f.from) ? f.from : f.to
+    const to = isDay(f.to) ? f.to : f.from
+    params.push(from <= to ? from : to, from <= to ? to : from)
+    const a = '$' + (params.length - 1)
+    const b = '$' + params.length
+    w.push(`exists (select 1 from wa_messages d where d.phone = l.phone
+                and d.created_at >= (${a}::date)::timestamp at time zone 'Asia/Kolkata'
+                and d.created_at < (${b}::date + 1)::timestamp at time zone 'Asia/Kolkata')`)
+  }
   const { rows } = await query(
     `with l as (
        select distinct on (phone) phone, body, direction, created_at, status from wa_messages order by phone, created_at desc

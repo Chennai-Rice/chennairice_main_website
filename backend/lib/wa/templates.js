@@ -170,6 +170,13 @@ export const STARTER_TEMPLATES = [
   draft('order_invoice', 'UTILITY', 'Orders: the GST invoice, when the order has no email address',
     'Hi {{1}}, thank you for your order *#{{2}}* with Chennai Rice. 🍚\n\nYour GST invoice is ready. Tap the button below to view or download it.',
     ['Ravi', 'CR-20261127-4MK9C'], { buttons: [link('View invoice', 'invoice-CR-20261127-4MK9C.6f1c2e8a-1b2c-4d3e-8f9a-0b1c2d3e4f5a')] }),
+  // The same in plain Tamil (owner, 29 Nov 2026; v3 in the style of the Tamil thank-you: what they bought, the total,
+  // the blessing): sent in place of the English one once Meta approves it. {{3}} items, {{4}} total (the English
+  // version uses only {{1}} and {{2}}; the sender fills as many as a template has).
+  draft('order_invoice', 'UTILITY', 'Orders: the GST invoice in Tamil, when the order has no email address',
+    'வணக்கம் {{1}} 🙏\n\nசென்னை ரைஸில் அரிசி வாங்கியதற்கு மிக்க நன்றி! ❤️\n\nஉங்கள் ஆர்டர் *#{{2}}*-க்கான GST இன்வாய்ஸ் தயாராக உள்ளது.\n\n🛒 *நீங்கள் வாங்கியது:*\n{{3}}\n\n💰 *மொத்தத் தொகை: {{4}}*\n\n🧾 கீழே உள்ள *இன்வாய்ஸ் பார்க்க* பட்டனை அழுத்தி உங்கள் இன்வாய்ஸைப் பார்க்கலாம் அல்லது பதிவிறக்கம் செய்யலாம்.\n\nஎங்கள் அரிசியைத் தேர்ந்தெடுத்ததற்கு நன்றி! உங்கள் குடும்பத்தின் ஒவ்வொரு உணவிலும் சென்னை ரைஸ் மணமும் சுவையும் நிறைந்திருக்கட்டும். ❤️\n\n📞 உதவிக்கு:\n+91 70666 46667\n\nஅன்புடன்,\n*சென்னை ரைஸ் இண்டஸ்ட்ரீஸ்*',
+    ['அருண்குமார்', 'CR-20261127-4MK9C', 'Kitchidi Ponni Rice – 5 kg × 1', '₹720.20'],
+    { language: 'ta', footer: '', buttons: [link('இன்வாய்ஸ் பார்க்க', 'invoice-CR-20261127-4MK9C.6f1c2e8a-1b2c-4d3e-8f9a-0b1c2d3e4f5a')] }),
   draft('spin_code', 'MARKETING', 'Spin & Win: the prize code right after the spin',
     'Congratulations {{1}}! 🎉 You won *{{2}}* on Chennai Rice Spin & Win.\n\nUse it on orders above {{3}}, valid till *{{4}}*. Order from this mobile number and the code is filled in for you at checkout.',
     ['Ravi', '₹75 OFF', '₹1,000', '10 Dec'], { buttons: [copy('SPINA745B4'), link('Shop now', 'spin-A745B4')] }),
@@ -225,7 +232,7 @@ async function seedOnce(query) {
 
 // Ready-made templates added after the first seeding (once each, so a deleted draft stays deleted).
 // [name, language, version]: a new version updates a draft that has not been submitted yet (once).
-const LATER_STARTERS = [['order_invoice', 'en', 1], ['order_thank_you', 'en', 1], ['order_thank_you', 'ta', 2]]
+const LATER_STARTERS = [['order_invoice', 'en', 1], ['order_thank_you', 'en', 1], ['order_thank_you', 'ta', 2], ['order_invoice', 'ta', 3]]
 async function addLaterStarters(query) {
   for (const [name, language, version] of LATER_STARTERS) {
     const key = 'wa_template_added_' + name + (language === 'en' ? '' : '_' + language) + (version > 1 ? '_v' + version : '')

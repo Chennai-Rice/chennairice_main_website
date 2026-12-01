@@ -33,7 +33,9 @@ export const AUTOMATIONS = {
   cart: { group: 'Bring customers back', title: 'Items left in the cart', template: 'cart_reminder', category: 'marketing', fields: { hours: 2 } },
   review: { group: 'Orders', title: 'Ask for a review after delivery', template: 'review_request', category: 'utility', fields: { days: 2 } },
   // The GST invoice for an order placed without an email address (owner, 27 Nov 2026). On unless switched off.
-  invoice: { group: 'Orders', title: 'GST invoice when the order has no email', template: 'order_invoice', category: 'utility', fields: {}, defaultOn: true },
+  invoice: { group: 'Orders', title: 'GST invoice when the order has no email', template: 'order_invoice', category: 'utility', fields: {}, defaultOn: true,
+    // In plain Tamil once Meta approves the Tamil version (owner, 29 Nov 2026); in English until then.
+    language: 'ta' },
 }
 const LAUNCH_WINDOW_DAYS = 10 // look back at most this far, so switching one on does not message old customers
 
@@ -65,8 +67,10 @@ export async function getAutomations(query = defaultQuery) {
 
 export async function automationsAdmin({ query = defaultQuery } = {}) {
   const cfg = await getAutomations(query)
-  const { rows: tpl } = await query(`select name, status, category from wa_templates where language = 'en'`)
-  const status = Object.fromEntries(tpl.map((t) => [t.name, t.status]))
+  const { rows: tpl } = await query(`select name, status, category, language from wa_templates`)
+  const status = Object.fromEntries(tpl.filter((t) => t.language === 'en').map((t) => [t.name, t.status]))
+  // An automation that prefers another language (the invoice, in Tamil) shows that version once it is approved.
+  for (const t of tpl) if (t.status === 'APPROVED' && Object.values(AUTOMATIONS).some((d) => d.language === t.language && d.template === t.name)) status[t.name] = 'APPROVED'
   const { rows: stats } = await query(
     `select q.source, count(*) filter (where q.status = 'sent')::int as sent, count(*) filter (where q.status = 'queued')::int as queued,
             count(*) filter (where q.status = 'failed')::int as failed, count(*) filter (where q.status = 'skipped')::int as skipped,
@@ -204,12 +208,18 @@ function finders(cfg, settings) {
     },
     async invoice(q) {
       const { rows } = await q(
-        `select o.id, o.order_number, o.contact_name, ${last10sql('o.contact_phone')} as phone from orders o
+        `select o.id, o.order_number, o.contact_name, o.total_paise, ${last10sql('o.contact_phone')} as phone,
+                (select string_agg(i.product_name || ' – ' || trim(to_char(i.pack_kg, 'FM999')) || ' kg × ' || i.quantity, ', ' order by i.product_name)
+                   from order_items i where i.order_id = o.id) as items
+           from orders o
           where o.payment_status in ('paid', 'partially_refunded') and o.status <> 'cancelled'
             and coalesce(o.contact_email, '') = '' and o.placed_at > now() - interval '${LAUNCH_WINDOW_DAYS} days'
             and exists (select 1 from invoices v where v.order_id = o.id)
             and not exists (select 1 from whatsapp_outbox x where x.order_id = o.id and x.via = 'cloud:order_thank_you' and x.status = 'sent')`)
-      return rows.map((r) => ({ phone: r.phone, ref: `invoice:${r.id}`, vals: { body: [first(r.contact_name), r.order_number], buttons: { 0: `invoice-${r.order_number}.${r.id}` } } }))
+      // Body: name, order number, what they bought, the total (the English template uses the first two).
+      return rows.map((r) => ({ phone: r.phone, ref: `invoice:${r.id}`, vals: {
+        body: [first(r.contact_name), r.order_number, String(r.items || 'அரிசி').slice(0, 200), formatInr(r.total_paise)],
+        buttons: { 0: `invoice-${r.order_number}.${r.id}` } } }))
     },
     async review(q) {
       const { rows } = await q(
@@ -224,8 +234,9 @@ function finders(cfg, settings) {
 /** Puts everyone who is due into wa_queue (once each). */
 export async function enqueueDue({ query = defaultQuery, only = null } = {}) {
   const cfg = await getAutomations(query)
-  const { rows: approved } = await query(`select name, category from wa_templates where status = 'APPROVED' and language = 'en'`)
-  const ok = new Map(approved.map((t) => [t.name, t.category]))
+  const { rows: approved } = await query(`select name, category, language from wa_templates where status = 'APPROVED'`)
+  // name:language → category, for every approved template.
+  const ok = new Map(approved.map((t) => [t.name + ':' + t.language, t.category]))
   const find = finders(cfg, await getSettings({ query }))
   const queued = {}
   for (const [key, def] of Object.entries(AUTOMATIONS)) {
@@ -236,13 +247,15 @@ export async function enqueueDue({ query = defaultQuery, only = null } = {}) {
     let n = 0
     for (const r of rows) {
       const template = r.template || cfg[key].template
-      if (!ok.has(template)) continue
+      // The automation's own language when that version is approved (the invoice in Tamil), else English.
+      const language = def.language && ok.has(template + ':' + def.language) ? def.language : 'en'
+      if (!ok.has(template + ':' + language)) continue
       if (!/^[6-9]\d{9}$/.test(String(r.phone))) continue
       let vals = r.vals
       if (r.needsCode) vals = await winbackVals(r, cfg.winback, query)
       const { rowCount } = await query(
-        `insert into wa_queue (phone, template_name, category, vals, source, ref) values ($1, $2, $3, $4, $5, $6) on conflict (ref) where ref is not null do nothing`,
-        [r.phone, template, String(ok.get(template) || def.category).toLowerCase(), JSON.stringify(vals), key, r.ref])
+        `insert into wa_queue (phone, template_name, category, vals, source, ref, language) values ($1, $2, $3, $4, $5, $6, $7) on conflict (ref) where ref is not null do nothing`,
+        [r.phone, template, String(ok.get(template + ':' + language) || def.category).toLowerCase(), JSON.stringify(vals), key, r.ref, language])
       n += rowCount
     }
     if (n) queued[key] = n
@@ -384,7 +397,10 @@ export async function runWhatsAppAutomations({ query = defaultQuery, only = null
 export async function testAutomation(key, phone, staff, { query = defaultQuery } = {}) {
   const cfg = await getAutomations(query)
   if (!cfg[key]) return { error: 'unknown' }
-  const { rows: [t] } = await query(`select * from wa_templates where name = $1 and status = 'APPROVED'`, [cfg[key].template])
+  // The language customers get: the automation's own (the invoice in Tamil) when approved, else English.
+  const { rows: [t] } = await query(
+    `select * from wa_templates where name = $1 and status = 'APPROVED'
+      order by (language = $2) desc, (language = 'en') desc limit 1`, [cfg[key].template, AUTOMATIONS[key].language || 'en'])
   if (!t) return { error: `The template ${cfg[key].template} is not approved yet.` }
   const { sendTemplate } = await import('./admin.js')
   const wamid = await sendTemplate(phone, t, {}, { source: 'test', staff, query })

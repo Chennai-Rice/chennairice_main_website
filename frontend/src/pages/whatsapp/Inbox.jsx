@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { staffJson, staffFetch } from '../../services/staffAuth.js'
 import { I, WaText, when } from './ui.jsx'
 
@@ -31,6 +31,23 @@ const TICKS = { sent: '✓', delivered: '✓✓', read: '✓✓', failed: '!' }
 const STATUS = { placed: 'Placed', confirmed: 'Confirmed', packed: 'Packed', shipped: 'Shipped', delivered: 'Delivered', cancelled: 'Cancelled', returned: 'Returned' }
 const initials = (s) => String(s || '?').replace(/[^A-Za-z ]/g, '').split(' ').filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || '#'
 const hm = (d) => new Date(d).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })
+// Date-wise (owner, 30 Nov 2026): India day of a time (YYYY-MM-DD), and its label in the chat ("Today", "Yesterday",
+// "Sat, 28 Nov 2026").
+const istDay = (d) => new Date(new Date(d).getTime() + 330 * 60000).toISOString().slice(0, 10)
+const todayIst = (back = 0) => istDay(Date.now() - back * 864e5)
+function dayLabel(day) {
+  if (day === todayIst()) return 'Today'
+  if (day === todayIst(1)) return 'Yesterday'
+  return new Date(day + 'T06:30:00Z').toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
+}
+const DATE_FILTERS = [['', 'Any day'], ['today', 'Today'], ['yesterday', 'Yesterday'], ['7', 'Last 7 days'], ['30', 'Last 30 days'], ['pick', 'Pick a date…']]
+function dateRange(f, picked) {
+  if (f === 'today') return { from: todayIst(), to: todayIst() }
+  if (f === 'yesterday') return { from: todayIst(1), to: todayIst(1) }
+  if (f === '7' || f === '30') return { from: todayIst(Number(f) - 1), to: todayIst() }
+  if (f === 'pick' && picked) return { from: picked, to: picked }
+  return { from: '', to: '' }
+}
 
 function useInterval(fn, ms) {
   const saved = useRef(fn)
@@ -178,16 +195,19 @@ function Chat({ phone, onChanged }) {
         </p>
       )}
       <div className="wa-thread">
-        {c.messages.map((m) => (
-          <div key={m.id} className={'wa-msg wa-msg--' + m.direction}>
+        {c.messages.map((m, i) => (
+          <Fragment key={m.id}>
+          {(i === 0 || istDay(m.at) !== istDay(c.messages[i - 1].at)) && <div className="wa-day"><span>{dayLabel(istDay(m.at))}</span></div>}
+          <div className={'wa-msg wa-msg--' + m.direction}>
             <div className="wa-msg-bubble">
               {m.source && m.direction === 'out' && <span className="wa-msg-src">{m.source === 'bot' ? '🤖 Bot' : m.source === 'ai' ? '✨ AI' : m.source === 'inbox' ? 'Team' : m.template || m.source}</span>}
               {m.mediaId && <ChatMedia id={m.mediaId} kind={m.kind} />}
               <WaText text={m.body || `[${m.kind}]`} />
-              <span className="wa-msg-meta">{hm(m.at)} {m.direction === 'out' && <b className={'wa-tick wa-tick--' + m.status}>{TICKS[m.status] || ''}</b>}</span>
+              <span className="wa-msg-meta" title={new Date(m.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' })}>{hm(m.at)} {m.direction === 'out' && <b className={'wa-tick wa-tick--' + m.status}>{TICKS[m.status] || ''}</b>}</span>
               {m.error && <small className="wa-msg-err">{m.error}</small>}
             </div>
           </div>
+          </Fragment>
         ))}
         <span ref={end} />
       </div>
@@ -286,6 +306,9 @@ export default function Inbox() {
   // A campaign's own inbox: only people sent that template (influencer_collab…). Remembered in this browser.
   const [template, setTemplateRaw] = useState(() => { try { return localStorage.getItem('wa.inbox.template') || '' } catch { return '' } })
   const setTemplate = (v) => { setTemplateRaw(v); try { localStorage.setItem('wa.inbox.template', v) } catch { /* private mode */ } }
+  const [dateF, setDateF] = useState('')
+  const [picked, setPicked] = useState(() => todayIst())
+  const range = dateRange(dateF, picked)
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
   const [sel, setSel] = useState(null)
@@ -301,9 +324,9 @@ export default function Inbox() {
     setSel(d)
   }
   const load = useCallback(() => {
-    const p = new URLSearchParams({ view, status, q, template })
+    const p = new URLSearchParams({ view, status, q, template, from: range.from, to: range.to })
     return staffJson('/api/admin/whatsapp/chats?' + p).then((d) => { setData(d); setError('') }).catch((e) => setError(e.message))
-  }, [view, status, q, template])
+  }, [view, status, q, template, range.from, range.to])
   const camp = data?.campaigns?.find((c) => c.name === template)
   useEffect(() => { load() }, [load])
   useInterval(load, 8000)
@@ -347,6 +370,15 @@ export default function Inbox() {
             </label>
             {template && <p className="wa-campaign-note">Only people sent <b>{template}</b>{camp ? ` (${camp.replied} of ${camp.people} replied)` : ''}. <button type="button" className="wa-link" onClick={() => setTemplate('')}>Show all chats</button></p>}
             <div className="wa-search wa-search--dark"><I name="search" size={16} /><input value={q} placeholder="Search name or number" onChange={(e) => setQ(e.target.value)} /></div>
+            <div className="wa-datefilter">
+              <label className="wa-campaign"><span>Date</span>
+                <select value={dateF} onChange={(e) => setDateF(e.target.value)}>
+                  {DATE_FILTERS.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+                </select>
+              </label>
+              {dateF === 'pick' && <input type="date" value={picked} max={todayIst()} onChange={(e) => setPicked(e.target.value)} aria-label="Chats on this date" />}
+            </div>
+            {range.from && data && <p className="wa-campaign-note">{data.chats.length}{data.chats.length >= 200 ? '+' : ''} chat{data.chats.length === 1 ? '' : 's'} with messages {range.from === range.to ? (dayLabel(range.from).length < 10 ? dayLabel(range.from).toLowerCase() : 'on ' + dayLabel(range.from)) : `from ${dayLabel(range.from)} to ${dayLabel(range.to).toLowerCase() === 'today' ? 'today' : dayLabel(range.to)}`}. <button type="button" className="wa-link" onClick={() => setDateF('')}>Any day</button></p>}
             <ul className="wa-list">
               {!data && <li className="wa-empty">Loading…</li>}
               {data?.chats.length === 0 && <li className="wa-empty">No chats here.</li>}
