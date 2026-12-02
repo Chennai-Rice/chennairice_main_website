@@ -1,0 +1,38 @@
+/* A pack's offer: free delivery and the multi-bag deal (Dec 2026). */
+.pack-offer {
+  margin: 14px 0 4px;
+  padding: 12px 14px;
+  border: 1px dashed #c08a2d;
+  border-radius: 12px;
+  background: #fff8e8;
+  color: #3b2a20;
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+.pack-offer p { margin: 0; }
+.pack-offer-head { font-weight: 600; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pack-offer-badge {
+  background: #7a1d2b; color: #fff; border-radius: 999px; padding: 2px 10px;
+  font-size: 0.75rem; letter-spacing: 0.06em; text-transform: uppercase;
+}
+.pack-offer-sum { margin-top: 6px !important; }
+.pack-offer-sum s { color: #8a7666; }
+.pack-offer-sum strong { color: #7a1d2b; font-size: 1.05rem; }
+.pack-offer-save {
+  display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 999px;
+  background: #e3f3e7; color: #23663a; font-weight: 700; font-size: 0.82rem;
+}
+
+/* The cart line: the full price struck through and the saving under it. */
+.cart-item-was { display: block; font-size: 0.85rem; color: #8a7666; font-family: var(--font-body, inherit); }
+.cart-item-deal { margin: 2px 0 0; font-size: 0.8rem; font-weight: 600; color: #23663a; text-align: right; }
+.cart-item-deal--hint { color: #7a1d2b; }
+
+/* The product card's one-line version. */
+.pack-offer--compact {
+  margin: 6px 0 0; padding: 0; border: 0; background: none;
+  display: flex; flex-wrap: wrap; gap: 6px; font-size: 0.78rem;
+}
+.pack-offer--compact span { border-radius: 999px; padding: 2px 8px; font-weight: 600; }
+.pack-offer-free { background: #e3f3e7; color: #23663a; }
+.pack-offer-deal { background: #fff1d6; color: #7a1d2b; }

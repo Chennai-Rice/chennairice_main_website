@@ -1,9 +1,12 @@
 import React from "react";
 import { useCart } from "../hooks/useCart.jsx";
 import { formatRupees } from "../utils/format.js";
+import { dealSaving, linePrice } from "../utils/deal.js";
+import "./packoffer.css";
 
 export default function CartRow({ item }) {
   const { setQty, remove } = useCart();
+  const saving = dealSaving(item.deal, item.qty);
 
   return (
     <li className="cart-item">
@@ -43,7 +46,14 @@ export default function CartRow({ item }) {
           </button>
         </div>
 
-        <p className="cart-item-total">{formatRupees(item.price * item.qty)}</p>
+        <p className="cart-item-total">
+          {saving > 0 && <s className="cart-item-was">{formatRupees(item.price * item.qty)}</s>}
+          {formatRupees(linePrice(item.price, item.qty, item.deal))}
+        </p>
+        {saving > 0 && <p className="cart-item-deal">{item.deal.qty} bag offer: you save {formatRupees(saving)}</p>}
+        {saving === 0 && item.deal && (
+          <p className="cart-item-deal cart-item-deal--hint">Add {item.deal.qty - (item.qty % item.deal.qty)} more to save {formatRupees(item.deal.save)}</p>
+        )}
         <button className="remove-btn" type="button" onClick={() => remove(item.id)}>
           Remove
         </button>

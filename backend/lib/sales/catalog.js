@@ -5,6 +5,7 @@
 import { httpError, str, isSameState, getSettings, toRupees } from './util.js'
 import { splitInclusive } from './tax.js'
 import { REGIONS, regionForPincode, isTamilNaduCirclePin } from './regions.js'
+import { dealSavingPaise, publicDeal } from './deals.js'
 
 export const MAX_QTY_PER_LINE = 50
 export const MAX_LINES = 20
@@ -59,6 +60,8 @@ export async function listCatalog(db) {
       // By region, from the PIN code at checkout: { TN: 54, SOUTH: 153, … } or null.
       delivery: byVariant.get(r.variant_id)?.delivery || null,
       regionPrices: byVariant.get(r.variant_id)?.prices || null,
+      // A multi-bag deal on this pack ("Buy 2, save ₹50": { qty: 2, save: 50 }), or null (deals.js).
+      deal: publicDeal(r.sku),
       inStock: r.price_paise != null && r.available > 0,
     })
   }
@@ -147,7 +150,9 @@ export async function priceCart(db, items, { shipState, pincode } = {}) {
         { status: 409 }
       )
     }
-    const lineTotal = unitPrice * qty
+    // A multi-bag deal comes off the line itself (deals.js): 2 × ₹599 − ₹50 = ₹1,148.
+    const dealPaise = dealSavingPaise(v.sku, qty)
+    const lineTotal = unitPrice * qty - dealPaise
     const split = splitInclusive(lineTotal, v.tax_rate_bp, intraState)
     subtotal += lineTotal
     tax += split.tax
@@ -164,6 +169,7 @@ export async function priceCart(db, items, { shipState, pincode } = {}) {
       deliveryPaise: rp ? Number(rp.delivery_paise) : null, // per pack
       inHousePaise: v.in_house_paise == null ? null : Number(v.in_house_paise), // per pack, our own delivery
       quantity: qty,
+      dealPaise,
       lineTotalPaise: lineTotal,
       ...split,
     })

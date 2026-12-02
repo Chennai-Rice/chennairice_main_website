@@ -8,6 +8,7 @@ import { currentAttribution } from "../../services/attribution.js";
 import { trackEvent } from "../../services/events.js";
 import { recordJourney, endJourney, journeyItems, journeyValue } from "../../services/journey.js";
 import { formatRupees } from "../utils/format.js";
+import { linePrice } from "../utils/deal.js";
 import usePageMeta from "../hooks/usePageMeta.js";
 import PaymentReceipt from "../components/PaymentReceipt.jsx";
 import DeliveryChoice from "../components/DeliveryChoice.jsx";
@@ -357,7 +358,7 @@ export default function CheckoutPage() {
   }, [form.name, form.phone, form.email, form.city, form.state, form.pincode, status, isEmpty]);
 
   const lines = useMemo(
-    () => items.map((item) => ({ ...item, lineTotal: item.price * item.qty })),
+    () => items.map((item) => ({ ...item, lineTotal: linePrice(item.price, item.qty, item.deal) })),
     [items]
   );
 

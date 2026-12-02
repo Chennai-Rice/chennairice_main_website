@@ -243,6 +243,35 @@ test('From Paddy to Pack: Packing shows this rice\'s own bag and Customer its ow
   await expect(page.locator('.jr-step', { hasText: 'Customer' }).locator('img')).toHaveAttribute('src', /^\/assets\/dishes\//)
 })
 
+test('Kitchidi Ponni 5 kg offer: ₹599 with free delivery, 2 bags ₹1,198 − ₹50 = ₹1,148 on the page and in the cart', async ({ page, tracking }) => {
+  void tracking
+  const free = { TN: 0, SOUTH: 0, NORTH: 0, NE: 0 }
+  await page.route('**/api/catalog', (route) => route.fulfill({ json: { products: [{
+    slug: 'kitchidi-ponni-rice', name: 'Kitchidi Ponni Rice', tag: '1 Year Aged',
+    variants: [{ packKg: 5, price: 599, mrp: null, delivery: free, deal: { qty: 2, save: 50 }, inStock: true }],
+  }] } }))
+  await page.route('**/api/checkout/quote', (route) => {
+    const qty = route.request().postDataJSON().items[0].qty
+    const total = 599 * qty - 50 * Math.floor(qty / 2)
+    return route.fulfill({ json: { lines: [{ id: 'kitchidi-ponni-rice-5kg', packKg: 5, qty, unitPrice: 599, lineTotal: total, deal: { qty: 2, save: 50 }, dealSaving: 50 * Math.floor(qty / 2) }],
+      subtotal: total, shipping: null, deliveryOptions: [], total, currency: 'INR' } })
+  })
+  await page.goto('/products/kitchidi-ponni-rice')
+  const offer = page.locator('.pack-offer').first()
+  await expect(offer).toContainText('₹599 a bag · Free delivery included')
+  await expect(offer).toContainText('2 bags: ₹599 × 2 = ₹1,198 − ₹50 = ₹1,148')
+  await expect(page.locator('.pdp-price-mrp')).toHaveCount(0) // no MRP beside the offer
+  await page.getByRole('button', { name: /increase/i }).first().click()
+  await expect(page.locator('.pdp-price')).toHaveText('₹1,148')
+  await page.locator('.pdp-add-btn').click()
+  await page.goto('/cart')
+  await expect(page.locator('.cart-item-total')).toContainText('₹1,148')
+  await expect(page.locator('.cart-item-deal')).toContainText('you save ₹50')
+  const summary = page.locator('.cart-summary')
+  await expect(summary).toContainText('Free')
+  await expect(summary.locator('.summary-row--total')).toContainText('₹1,148')
+})
+
 test('product page with no reviews: no review section and no stars', async ({ page, tracking }) => {
   void tracking
   await page.goto('/products/special-rajabhogam-rice')
