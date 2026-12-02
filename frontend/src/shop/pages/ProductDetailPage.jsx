@@ -11,6 +11,8 @@ import "../components/journeyroad.css";
 import RecipeTeaser, { photoFor } from "../components/RecipeTeaser.jsx";
 import RelatedProducts from "../components/RelatedProducts.jsx";
 import ProductReviews from "../components/ProductReviews.jsx";
+import PackOffer from "../components/PackOffer.jsx";
+import { linePrice, hasFreeDelivery } from "../utils/deal.js";
 import { packOffers, productReviews, reviewSchema, averageRating } from "../../productSchema.js";
 import BulkOrderCTA from "../components/BulkOrderCTA.jsx";
 import CheckoutBar from "../components/CheckoutBar.jsx";
@@ -179,6 +181,8 @@ export default function ProductDetailPage() {
     id: `${product.id}-${selected.kg}kg`,
     name: `${product.name} (${selected.kg} kg)`,
     price: selected.price,
+    deal: selected.deal || null,
+    freeDelivery: hasFreeDelivery(selected),
     // Carried so the cart can price against the size actually bought. Without
     // it CartRow fell back to a hardcoded "/ 10 kg" for every line, which
     // misstated the basis on the 5 kg, 25 kg and 26 kg packs.
@@ -295,7 +299,7 @@ export default function ProductDetailPage() {
                     </s>
                   )}
                   <span className="pdp-price">
-                    {soldOut && selected.price == null ? (product.offline ? "Price unavailable" : "Out of stock") : formatRupees(selected.price * (soldOut ? 1 : qty))}
+                    {soldOut && selected.price == null ? (product.offline ? "Price unavailable" : "Out of stock") : formatRupees(linePrice(selected.price, soldOut ? 1 : qty, selected.deal))}
                   </span>
                 </>
               ) : (
@@ -307,6 +311,7 @@ export default function ProductDetailPage() {
                 </>
               )}
             </div>
+            {showCardPrices && !soldOut && <PackOffer size={selected} />}
 
             <div className="pdp-divider" />
 
@@ -455,7 +460,7 @@ export default function ProductDetailPage() {
                 </option>
               ))}
             </select>
-            <strong>{selected.price != null ? formatRupees(selected.price * (inCart ? inCart.qty : qty)) : "—"}</strong>
+            <strong>{selected.price != null ? formatRupees(linePrice(selected.price, inCart ? inCart.qty : qty, selected.deal)) : "—"}</strong>
           </label>
           <button
             type="button"

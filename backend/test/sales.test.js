@@ -1248,6 +1248,71 @@ test('delivery charge: by PIN code region, per pack, with its GST on the invoice
   }
 })
 
+test('Kitchidi Ponni 5 kg offer: ₹599 with free delivery, 2 bags ₹1,198 − ₹50 = ₹1,148, on the order and the invoice', async () => {
+  const { packPricing, PRICE_LIST } = await import('../db/apply-price-list.js')
+  const p = packPricing(5, ...PRICE_LIST['kitchidi-ponni-rice'][5])
+  assert.equal(p.website, 599)
+  assert.equal(p.mrp, null) // no MRP shown beside the offer
+  assert.deepEqual(p.delivery, { TN: 0, SOUTH: 0, NORTH: 0, NE: 0 })
+
+  // As the price list sets it up.
+  const { rows: [v] } = await db.query(
+    `select v.id, v.price_paise, v.mrp_paise from product_variants v join products p on p.id = v.product_id
+      where p.slug = 'kitchidi-ponni-rice' and v.pack_kg = 5`)
+  await db.query('update product_variants set price_paise = 59900, mrp_paise = null where id = $1', [v.id])
+  await db.query('update stock_levels set on_hand = on_hand + 20 where variant_id = $1', [v.id])
+  await db.query(`insert into shipping_zones (code, name) values ('TN', 'Tamil Nadu'), ('NE', 'North East')`)
+  await db.query(`update shipping_zones set is_active = false, is_default = false where code not in ('TN', 'NE')`)
+  await db.query(`insert into variant_region_prices (variant_id, region, price_paise, delivery_paise) values
+    ($1, 'TN', 59900, 0), ($1, 'NE', 59900, 0)`, [v.id])
+  const quote = (pincode, qty) =>
+    api('POST', '/api/checkout/quote', { body: { pincode, deliveryMethod: 'courier', items: [{ id: 'kitchidi-ponni-rice-5kg', qty }] } })
+  try {
+    const cat = await api('GET', '/api/catalog')
+    const pack = cat.body.products.find((x) => x.slug === 'kitchidi-ponni-rice').variants.find((x) => x.packKg === 5)
+    assert.deepEqual(pack.deal, { qty: 2, save: 50 })
+    assert.equal(pack.price, 599)
+    assert.equal(pack.mrp, null)
+    assert.equal(pack.delivery.TN, 0)
+
+    const one = await quote('641001', 1)
+    assert.equal(one.status, 200, JSON.stringify(one.body))
+    assert.equal(one.body.subtotal, 599)
+    assert.equal(one.body.shipping, 0)
+    assert.equal(one.body.total, 599)
+    assert.equal(one.body.lines[0].dealSaving, 0)
+
+    const two = await quote('641001', 2)
+    assert.equal(two.body.subtotal, 1148)
+    assert.equal(two.body.total, 1148)
+    assert.equal(two.body.lines[0].unitPrice, 599)
+    assert.equal(two.body.lines[0].dealSaving, 50)
+    // Free delivery in the North East too.
+    assert.equal((await quote('781001', 2)).body.total, 1148)
+    // ₹50 off every full pair: 3 bags ₹1,747, 4 bags ₹2,396 − ₹100 = ₹2,296.
+    assert.equal((await quote('641001', 3)).body.total, 1747)
+    assert.equal((await quote('641001', 4)).body.total, 2296)
+
+    const { session, verify } = await buy([{ id: 'kitchidi-ponni-rice-5kg', qty: 2 }])
+    assert.equal(verify.status, 200, JSON.stringify(verify.body))
+    assert.equal(session.amount, 1148)
+    const { rows: [o] } = await db.query('select * from orders where id = $1', [session.orderId])
+    assert.equal(Number(o.total_paise), 114800)
+    assert.equal(Number(o.shipping_paise), 0)
+    const { rows: [item] } = await db.query('select * from order_items where order_id = $1', [o.id])
+    assert.equal(Number(item.unit_price_paise), 59900)
+    assert.equal(Number(item.line_total_paise), 114800)
+    const { issueInvoice } = await import('../lib/sales/operations.js')
+    const inv = await issueInvoice(db, o)
+    assert.equal(Number(inv.total_paise), 114800)
+  } finally {
+    await db.query('delete from variant_region_prices where variant_id = $1', [v.id])
+    await db.query('update product_variants set price_paise = $2, mrp_paise = $3 where id = $1', [v.id, v.price_paise, v.mrp_paise])
+    await db.query(`delete from shipping_zones where code in ('TN', 'NE')`)
+    await db.query(`update shipping_zones set is_active = true, is_default = true where code = 'ALL_INDIA'`)
+  }
+})
+
 test('in-house delivery: a flat ₹200 choice in Tamil Nadu for the big bags, checked again at order time, shown to the warehouse', async () => {
   // Our team carries only the big bags: the 26 kg pack here; a 5 or 10 kg bag keeps the cart on courier.
   const pack = async (slug, kg) => (await db.query(
@@ -1797,7 +1862,7 @@ test('Final price list (Nov 2026): website prices top bag to bottom, in-house a 
     'nayara-super-aged', 'a1-special-ponni', 'chennai-bullets', 'alibaba', 'special-idly-rice']
   // The website prices as given, in that order (no Kitchidi 10 kg).
   const WEB = {
-    5: [555, 549, 539, 529, 527, 525, 521, 515, 512, 509, 299],
+    5: [599, 549, 539, 529, 527, 525, 521, 515, 512, 509, 299], // Kitchidi 5 kg: ₹599 with free delivery (Dec 2026)
     10: [null, 1099, 1088, 1049, 1045, 1035, 1030, 1029, 1025, 1019, 599],
     26: [2499, 2488, 2477, 2469, 2465, 2455, 2444, 2439, 2429, 2419, 1399],
   }
@@ -1809,7 +1874,7 @@ test('Final price list (Nov 2026): website prices top bag to bottom, in-house a 
       const [list, mrp, absorbed, opts] = PRICE_LIST[slug][kg]
       const p = packPricing(kg, list, mrp, absorbed, opts)
       assert.equal(p.website, WEB[kg][i], slug + ' ' + kg)
-      assert.ok(p.website <= p.mrp && p.website <= 2800, slug + ' ' + kg)
+      assert.ok((p.mrp == null || p.website <= p.mrp) && p.website <= 2800, slug + ' ' + kg)
       // In-house a bag in Tamil Nadu, the same for every bag: 5 kg ₹50, 10 kg ₹90, 26 kg ₹110.
       assert.equal(p.inHouse, { 5: 50, 10: 90, 26: 110 }[kg], slug + ' ' + kg + ' kg in-house')
       last = p.inHouse

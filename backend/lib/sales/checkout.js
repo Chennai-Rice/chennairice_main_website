@@ -14,6 +14,7 @@
 import { tx, query } from '../db.js'
 import { createSessionWithFailover, getGateway } from '../gateways.js'
 import { priceCart, quoteShipping } from './catalog.js'
+import { publicDeal } from './deals.js'
 import { deliveryTaxRateBp } from './tax.js'
 import { deliveryOptions, chooseDelivery } from './delivery.js'
 import { pinStateMismatch } from './regions.js'
@@ -93,6 +94,7 @@ export async function quoteCart(body) {
     lines: priced.lines.map((l) => ({
       id: l.slug + '-' + l.packKg + 'kg', name: l.name, packKg: l.packKg, qty: l.quantity,
       unitPrice: toRupees(l.unitPricePaise), lineTotal: toRupees(l.lineTotalPaise),
+      deal: publicDeal(l.sku), dealSaving: toRupees(l.dealPaise || 0),
       delivery: l.deliveryPaise == null ? null : toRupees(l.deliveryPaise),
     })),
     subtotal: toRupees(priced.subtotalPaise),
