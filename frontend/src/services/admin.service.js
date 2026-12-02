@@ -41,11 +41,11 @@ export async function signOut() {
   await signOutStaff().catch(() => {})
 }
 
-/** The signed-in staff member ({ user: { email } }), or null. Blog, MIS and Performance logins have their own screens. */
+/** The signed-in staff member ({ user: { email } }), or null. Blog, MIS, Performance and WhatsApp logins have their own screens. */
 export async function getSession() {
   if (!(await hasStaffSession())) return null
   const me = await staffJson('/api/admin/me').catch(() => null)
-  if (!me || ['blog', 'mis', 'performance'].includes(me.role)) return null
+  if (!me || ['blog', 'mis', 'performance', 'whatsapp'].includes(me.role)) return null
   return { user: { id: me.id, email: me.email } }
 }
 
