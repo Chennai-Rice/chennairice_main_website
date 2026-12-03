@@ -263,10 +263,16 @@ test('Kitchidi Ponni 5 kg offer: ₹599 with free delivery, 2 bags ₹1,198 − 
   await expect(page.locator('.pdp-price-mrp')).toHaveCount(0) // no MRP beside the offer
   await page.getByRole('button', { name: /increase/i }).first().click()
   await expect(page.locator('.pdp-price')).toHaveText('₹1,148')
+  await page.getByRole('button', { name: /decrease/i }).first().click()
   await page.locator('.pdp-add-btn').click()
   await page.goto('/cart')
+  // One bag: the highlighted nudge, one tap adds the second bag.
+  const nudge = page.locator('.cart-item .deal-nudge')
+  await expect(nudge).toContainText('Add 1 more bag and save ₹50 · Free delivery')
+  await nudge.getByRole('button', { name: /Add 1 more bag/ }).click()
+  await expect(page.locator('.cart-item .qty-value')).toHaveText('2')
   await expect(page.locator('.cart-item-total')).toContainText('₹1,148')
-  await expect(page.locator('.cart-item-deal')).toContainText('you save ₹50')
+  await expect(page.locator('.cart-item .deal-nudge--done')).toContainText('2-bag offer applied: you save ₹50 · Free delivery')
   const summary = page.locator('.cart-summary')
   await expect(summary).toContainText('Free')
   await expect(summary.locator('.summary-row--total')).toContainText('₹1,148')

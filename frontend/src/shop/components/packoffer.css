@@ -23,10 +23,49 @@
   background: #e3f3e7; color: #23663a; font-weight: 700; font-size: 0.82rem;
 }
 
-/* The cart line: the full price struck through and the saving under it. */
+/* The cart line: the full price struck through above the offer price. */
 .cart-item-was { display: block; font-size: 0.85rem; color: #8a7666; font-family: var(--font-body, inherit); }
-.cart-item-deal { margin: 2px 0 0; font-size: 0.8rem; font-weight: 600; color: #23663a; text-align: right; }
-.cart-item-deal--hint { color: #7a1d2b; }
+
+/* The deal nudge (DealNudge.jsx): a full-width strip under the cart line, or above the "Proceed to cart" bar. */
+.deal-nudge {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  margin: 12px 0 0; padding: 10px 14px; border-radius: 12px;
+  font-size: 0.92rem; line-height: 1.4; color: #3b2a20;
+}
+.deal-nudge strong { font-weight: 700; }
+.deal-nudge-icon { font-size: 1.1rem; line-height: 1; }
+.deal-nudge-text { flex: 1 1 200px; }
+.deal-nudge--row, .deal-nudge--bar {
+  background: linear-gradient(90deg, #fff1d6, #ffe7b3);
+  border: 1.5px dashed #c08a2d;
+  animation: deal-nudge-glow 2.4s ease-in-out infinite;
+}
+.deal-nudge--row strong, .deal-nudge--bar strong { color: #7a1d2b; }
+.deal-nudge--done { background: #e3f3e7; border: 1px solid #b9dfc4; color: #1f5c33; }
+.deal-nudge--done .deal-nudge-icon {
+  display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%;
+  background: #2f7a46; color: #fff; font-size: 0.8rem; font-weight: 700;
+}
+.deal-nudge-btn {
+  flex: 0 0 auto; border: 0; border-radius: 999px; padding: 8px 16px; cursor: pointer;
+  background: #7a1d2b; color: #fff; font: inherit; font-weight: 700; font-size: 0.88rem;
+  box-shadow: 0 4px 12px rgba(122, 29, 43, 0.28);
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+.deal-nudge-btn:hover, .deal-nudge-btn:focus-visible { background: #5f141f; transform: translateY(-1px); }
+.deal-nudge-btn:active { transform: scale(0.97); }
+@keyframes deal-nudge-glow {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(192, 138, 45, 0); }
+  50% { box-shadow: 0 0 0 4px rgba(192, 138, 45, 0.22); }
+}
+@media (prefers-reduced-motion: reduce) { .deal-nudge--row, .deal-nudge--bar { animation: none; } }
+
+/* In a cart line: its own full-width row under the pack. */
+.cart-item > .deal-nudge { flex: 1 1 100%; margin-top: 0; }
+
+/* Above the floating "Proceed to cart" bar. */
+.deal-nudge--bar { margin: 0 0 8px; box-shadow: 0 8px 22px rgba(74, 16, 26, 0.18); }
+.checkout-bar-saved { color: #ffe7a8; font-weight: 600; }
 
 /* The product card's one-line version. */
 .pack-offer--compact {
