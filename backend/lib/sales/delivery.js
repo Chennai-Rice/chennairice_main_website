@@ -27,6 +27,8 @@ export const IN_HOUSE_DEFAULTS = { paise: 20000, promise: 'Within 48 hours' }
 export const IN_HOUSE_SMALL_PACK_KG = 10
 /** Bags of this size or larger (the 26 kg packs) go by courier only too (owner, Nov 2026): our team takes the 25 kg ones. */
 export const IN_HOUSE_COURIER_FROM_KG = 26
+/** Packs our team does deliver whatever their size (owner, 3 Dec 2026): Kitchidi Ponni 26 kg, ₹100 a bag. */
+export const IN_HOUSE_ALLOWED_SKUS = new Set(['CR-KITCHIDI-PONNI-RICE-26KG'])
 
 /** The in-house delivery settings, cleaned. */
 export function inHouseSettings(settings = {}) {
@@ -50,7 +52,8 @@ export function inHouseSettings(settings = {}) {
  */
 export function hasSmallBag({ largestPackKg = 0, lines = null } = {}) {
   const small = (kg) => !(Number(kg) > IN_HOUSE_SMALL_PACK_KG) || Number(kg) >= IN_HOUSE_COURIER_FROM_KG
-  return Array.isArray(lines) && lines.length ? lines.some((l) => small(l.packKg)) : small(largestPackKg)
+  const courierOnly = (l) => !IN_HOUSE_ALLOWED_SKUS.has(String(l.sku || '').toUpperCase()) && small(l.packKg)
+  return Array.isArray(lines) && lines.length ? lines.some(courierOnly) : small(largestPackKg)
 }
 
 /** Does the team deliver to this PIN code? The listed PINs / prefixes, or all of Tamil Nadu when none are listed. */

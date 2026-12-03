@@ -1876,7 +1876,8 @@ test('Final price list (Nov 2026): website prices top bag to bottom, in-house a 
       assert.equal(p.website, WEB[kg][i], slug + ' ' + kg)
       assert.ok((p.mrp == null || p.website <= p.mrp) && p.website <= 2800, slug + ' ' + kg)
       // In-house a bag in Tamil Nadu, the same for every bag: 5 kg ₹50, 10 kg ₹90, 26 kg ₹110.
-      assert.equal(p.inHouse, { 5: 50, 10: 90, 26: 110 }[kg], slug + ' ' + kg + ' kg in-house')
+      // (Kitchidi Ponni 26 kg: ₹100, the one 26 kg bag our team delivers, Dec 2026.)
+      assert.equal(p.inHouse, slug === 'kitchidi-ponni-rice' && kg === 26 ? 100 : { 5: 50, 10: 90, 26: 110 }[kg], slug + ' ' + kg + ' kg in-house')
       last = p.inHouse
     })
   }
@@ -1897,6 +1898,15 @@ test('Final price list (Nov 2026): website prices top bag to bottom, in-house a 
   assert.equal(hasOwn([{ inHousePaise: 11000, quantity: 1, packKg: 26 }, { inHousePaise: 5000, quantity: 1, packKg: 5 }]), false)
   // 26 kg bags go by courier too (Nov 2026): our team takes only the 25 kg ones.
   assert.equal(hasOwn([{ inHousePaise: 11000, quantity: 1, packKg: 26 }]), false)
+  // …except Kitchidi Ponni 26 kg (Dec 2026): courier ₹350 in Tamil Nadu, our team ₹100 a bag.
+  const k26 = packPricing(26, ...PRICE_LIST['kitchidi-ponni-rice'][26])
+  assert.equal(k26.delivery.TN, 350)
+  assert.equal(k26.delivery.SOUTH, 1374.46) // other regions unchanged
+  assert.equal(k26.inHouse, 100)
+  const kitchidi26 = [{ sku: 'CR-KITCHIDI-PONNI-RICE-26KG', inHousePaise: 10000, quantity: 2, packKg: 26 }]
+  assert.deepEqual(opts(35000 * 2, '641001', {}, { lines: kitchidi26 }).map((o) => [o.method, o.paise]), [['courier', 70000], ['in_house', 20000]])
+  assert.equal(hasOwn([...kitchidi26, { inHousePaise: 5000, quantity: 1, packKg: 5 }]), false) // a 5 kg bag beside it: courier
+  assert.equal(opts(35000, '682001', {}, { lines: kitchidi26 }).some((o) => o.method === 'in_house'), false) // outside Tamil Nadu
   assert.equal(hasOwn([{ inHousePaise: 11000, quantity: 1, packKg: 25 }, { inHousePaise: 11000, quantity: 1, packKg: 26 }]), false)
 
   // In-house: ₹200 with a 26 kg bag, ₹100 otherwise; the owner can change both.

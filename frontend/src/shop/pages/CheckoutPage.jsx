@@ -754,7 +754,7 @@ export default function CheckoutPage() {
                 </label>
               </div>
 
-              <DeliveryChoice options={deliveryOptions} value={deliveryMethod || deliveryChoice} onChange={setDeliveryChoice} disabled={busy} />
+              <DeliveryChoice options={deliveryOptions} value={deliveryMethod || deliveryChoice} onChange={setDeliveryChoice} disabled={busy} bags={items.reduce((n, i) => n + i.qty, 0)} />
 
               {(failure || quoteError) && (
                 <p className="field-error checkout-failure" role="alert" ref={failureRef}>

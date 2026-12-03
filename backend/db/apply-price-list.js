@@ -79,7 +79,9 @@ export const PRICE_LIST = {
   // in-house delivery a bag in Tamil Nadu (5 kg ₹50, 10 kg ₹90, 26 kg ₹110, the same for every bag).
   // Kitchidi Ponni 5 kg offer (owner, 2 Dec 2026): ₹599 a bag with free delivery in every region, no MRP shown;
   // 2 bags ₹1,198 − ₹50 = ₹1,148 (the deal is in lib/sales/deals.js).
-  'kitchidi-ponni-rice': { 5: [515, 699, 84, { ...SHEET_5, deliveryInPrice: 0, inHouse: 50, freeDelivery: true, hideMrp: true }], 26: [2470, 2999, 29, { ...SHEET_26, deliveryInPrice: 0, inHouse: 110 }] }, // Chennai Rice Premium Kitchidi Ponni Rice (pink bag)
+  // Kitchidi Ponni 26 kg (owner, 3 Dec 2026): courier ₹350 a bag in Tamil Nadu ("safest delivery"), or our own
+  // team ₹100 a bag (the one 26 kg bag our team delivers: lib/sales/delivery.js IN_HOUSE_ALLOWED_SKUS).
+  'kitchidi-ponni-rice': { 5: [515, 699, 84, { ...SHEET_5, deliveryInPrice: 0, inHouse: 50, freeDelivery: true, hideMrp: true }], 26: [2470, 2999, 29, { ...SHEET_26, deliveryInPrice: 0, inHouse: 100, delivery: { TN: 350 } }] }, // Chennai Rice Premium Kitchidi Ponni Rice (pink bag)
   'special-rajabhogam': { 5: [515, 699, 34, { ...SHEET_5, deliveryInPrice: 0, inHouse: 50 }], 10: [1020, 1299, 79, { ...SHEET_10, deliveryInPrice: 0, inHouse: 90 }], 26: [2470, 2999, 18, { ...SHEET_26, deliveryInPrice: 0, inHouse: 110 }] }, // Chennai Rice-Red-Raj.Ponni · Vada Kolam Kitchidi Ponni (red bag)
   'vintage': { 5: [515, 699, 24, { ...SHEET_5, deliveryInPrice: 0, inHouse: 50 }], 10: [1020, 1299, 68, { ...SHEET_10, deliveryInPrice: 0, inHouse: 90 }], 26: [2470, 2999, 7, { ...SHEET_26, deliveryInPrice: 0, inHouse: 110 }] }, // Vintage Spl Ponni · JSR Kolam
   'united-5kg': { 5: [501, 679, 28, { ...SHEET_5, deliveryInPrice: 0, inHouse: 50 }], 10: [990, 1279, 59, { ...SHEET_10, deliveryInPrice: 0, inHouse: 90 }], 26: [2400, 2899, 69, { ...SHEET_26, deliveryInPrice: 0, inHouse: 110 }] }, // United · Shikaripura Amaan Ponni
@@ -95,8 +97,9 @@ export const PRICE_LIST = {
 
 /** Website price, absorbed part and delivery charge per region (₹) for one pack. */
 // freeDelivery: no courier charge in any region (the price carries it); hideMrp: no MRP stored, so the shop
-// shows only the price (Kitchidi Ponni 5 kg offer, Dec 2026).
-export function packPricing(packKg, listPrice, mrp, absorbed, { oldMrp = false, deliveryInPrice = null, inHouse = null, freeDelivery = false, hideMrp = false } = {}) {
+// shows only the price (Kitchidi Ponni 5 kg offer, Dec 2026); delivery: a set courier charge for some regions
+// ({ TN: 350 }), the others as worked out.
+export function packPricing(packKg, listPrice, mrp, absorbed, { oldMrp = false, deliveryInPrice = null, inHouse = null, freeDelivery = false, hideMrp = false, delivery: setDelivery = null } = {}) {
   const size = DELIVERY[packKg]
   if (!size) throw new Error(`No delivery costs for ${packKg} kg packs.`)
   if (!oldMrp) mrp += Math.round(size.cost.TN * MRP_DELIVERY_SHARE)
@@ -107,6 +110,7 @@ export function packPricing(packKg, listPrice, mrp, absorbed, { oldMrp = false, 
     .map(([code, cost]) => [code, freeDelivery ? 0 : Math.max(0, deliveryInPrice === 0
       ? Math.round(cost * 100) / 100 // the full cost, to the paisa, as on the sheet (Nov 2026)
       : Math.round(cost - offset))]))
+  if (setDelivery) Object.assign(delivery, setDelivery)
   return { website, mrp: hideMrp ? null : mrp, absorbed: take, delivery, inHouse }
 }
 

@@ -5,8 +5,12 @@ import "./deliverychoice.css";
 /**
  * Checkout: how the order should reach the customer, once the PIN code is known. Shown only where
  * Chennai Rice's own team delivers (the server lists the options); elsewhere the courier is the only
- * way, so nothing is shown. The team's option stands out, with what it
- * saves worked out from the two real charges. Our team is the default choice (CheckoutPage).
+ * way, so nothing is shown.
+ *
+ * The courier is the highlighted choice, "Safest delivery" (owner, 3 Dec 2026: Kitchidi Ponni 26 kg,
+ * courier ₹350 a bag): sealed and tracked to the door, its charge shown large. Our own team stays beside
+ * it as the faster, cheaper choice, with what it saves worked out from the two real charges.
+ * bags: how many bags the charge covers ("₹700 · ₹350 × 2 bags").
  */
 const LABEL = { courier: "Courier", in_house: "Chennai Rice delivery" };
 
@@ -17,19 +21,25 @@ function TruckIcon() {
     </svg>
   );
 }
-function BoxIcon() {
+function ShieldIcon() {
   return (
     <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M12 3 4 7v10l8 4 8-4V7z" /><path d="M4 7l8 4 8-4" /><path d="M12 11v10" />
+      <path d="M12 3 5 6v5.5c0 4.3 3 7.9 7 9.5 4-1.6 7-5.2 7-9.5V6z" /><path d="m8.8 12 2.3 2.3 4.2-4.6" />
     </svg>
   );
 }
 
-export default function DeliveryChoice({ options, value, onChange, disabled }) {
+export default function DeliveryChoice({ options, value, onChange, disabled, bags = 0 }) {
   const courier = options.find((o) => o.method === "courier");
   const own = options.find((o) => o.method === "in_house");
   if (!courier || !own) return null;
   const saves = Math.round((courier.charge - own.charge) * 100) / 100;
+  // The charge a bag, when it divides evenly ("₹350 × 2 bags"); else just how many bags it covers.
+  const perBag = (charge) => {
+    if (!(bags > 1)) return "";
+    const each = (charge * 100) / bags;
+    return Number.isInteger(Math.round(each * 1000) / 1000) ? `${formatRupees(each / 100)} × ${bags} bags` : `for ${bags} bags`;
+  };
 
   return (
     <fieldset className="delivery-choice" disabled={disabled}>
@@ -37,18 +47,27 @@ export default function DeliveryChoice({ options, value, onChange, disabled }) {
       {[courier, own].map((o) => {
         const isOwn = o.method === "in_house";
         return (
-          <label key={o.method} className={"delivery-option" + (isOwn ? " delivery-option--own" : "") + (value === o.method ? " is-selected" : "")}>
+          <label
+            key={o.method}
+            className={"delivery-option" + (isOwn ? " delivery-option--own" : " delivery-option--safe") + (value === o.method ? " is-selected" : "")}
+          >
             <input type="radio" name="deliveryMethod" value={o.method} checked={value === o.method} onChange={() => onChange(o.method)} />
-            <span className="delivery-option-icon">{isOwn ? <TruckIcon /> : <BoxIcon />}</span>
+            <span className="delivery-option-icon">{isOwn ? <TruckIcon /> : <ShieldIcon />}</span>
             <span className="delivery-option-text">
               <span className="delivery-option-name">
                 {LABEL[o.method]}
-                {isOwn && <span className="delivery-option-tag">Our own team</span>}
+                {isOwn
+                  ? <span className="delivery-option-tag delivery-option-tag--own">Our own team</span>
+                  : <span className="delivery-option-tag delivery-option-tag--safe">Safest delivery</span>}
               </span>
+              {!isOwn && <span className="delivery-option-note">Sealed bag, tracked to your door</span>}
               <span className="delivery-option-when">{o.promise}</span>
               {isOwn && saves > 0 && <span className="delivery-option-gain">{formatRupees(saves)} less than courier</span>}
             </span>
-            <span className="delivery-option-price">{formatRupees(o.charge)}</span>
+            <span className="delivery-option-price">
+              <span className="delivery-option-amount">{formatRupees(o.charge)}</span>
+              {perBag(o.charge) && <span className="delivery-option-per">{perBag(o.charge)}</span>}
+            </span>
           </label>
         );
       })}
