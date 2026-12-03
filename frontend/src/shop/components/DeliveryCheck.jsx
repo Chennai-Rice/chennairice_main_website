@@ -103,14 +103,15 @@ export default function DeliveryCheck({ items, fromCharge = null, compact = fals
               <ul className="dlv-options">
                 {options.map((o) => (
                   <li key={o.method} className={o === cheapest ? "is-best" : ""}>
-                    <span>{o.method === "in_house" ? "Our own delivery team" : "Courier"} <small>({o.promise})</small></span>
+                    <span>{o.method === "in_house" ? "Our own delivery team" : "Courier"}</span>
                     <strong>{o.charge === 0 ? "Free" : formatRupees(o.charge)}</strong>
                   </li>
                 ))}
               </ul>
             ) : (
               <p className="dlv-line">
-                <span>Delivery{cheapest?.promise ? <small> ({cheapest.promise})</small> : null}</span>
+                {/* No delivery days or hours (owner, 3 Dec 2026). */}
+                <span>Delivery</span>
                 <strong>{q.shipping == null ? "—" : q.shipping === 0 ? "Free" : formatRupees(q.shipping)}</strong>
               </p>
             )}

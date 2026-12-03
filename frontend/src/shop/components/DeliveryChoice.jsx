@@ -61,7 +61,7 @@ export default function DeliveryChoice({ options, value, onChange, disabled, bag
                   : <span className="delivery-option-tag delivery-option-tag--safe">Safest delivery</span>}
               </span>
               {!isOwn && <span className="delivery-option-note">Sealed bag, tracked to your door</span>}
-              <span className="delivery-option-when">{o.promise}</span>
+              {/* No delivery days or hours here (owner, 3 Dec 2026). */}
               {isOwn && saves > 0 && <span className="delivery-option-gain">{formatRupees(saves)} less than courier</span>}
             </span>
             <span className="delivery-option-price">
