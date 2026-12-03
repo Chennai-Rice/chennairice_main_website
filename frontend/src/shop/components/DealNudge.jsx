@@ -30,7 +30,6 @@ export default function DealNudge({ item, variant = "row" }) {
   const bags = short === 1 ? "1 more bag" : `${short} more bags`;
   return (
     <div className={`deal-nudge deal-nudge--${variant}`} role="status">
-      <span className="deal-nudge-icon" aria-hidden="true">🎁</span>
       <span className="deal-nudge-text">
         Add {bags} and <strong>save {formatRupees(deal.save)}</strong>{free}
       </span>
