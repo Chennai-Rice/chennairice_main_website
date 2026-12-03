@@ -54,6 +54,8 @@ const CloudPage = lazy(() => import('./pages/CloudPage.jsx'))
 const WhatsAppPage = lazy(() => import('./pages/whatsapp/WhatsAppPage.jsx'))
 const ShortLink = lazy(() => import('./pages/whatsapp/ShortLink.jsx'))
 // Local test only (npm run dev): the journal on a local test database. Not part of any production build.
+// Trader delivery prototype on demo data: local test only (npm run dev), not in a production build yet.
+const TradersPage = import.meta.env.DEV ? lazy(() => import('./pages/traders/TradersPage.jsx')) : null
 const DevJournalPage = import.meta.env.DEV ? lazy(() => import('./pages/DevJournalPage.jsx')) : null
 
 /* The journal is split out too. It carries its own Markdown renderer, and
@@ -157,7 +159,7 @@ export default function App() {
      It gets no marketing chrome and, importantly, no visitor tracking:
      whoever is reading the numbers or writing the posts must not appear
      inside them. */
-  const isTool = pathname.startsWith('/admin') || pathname.startsWith('/warehouse') || pathname.startsWith('/offers') || pathname.startsWith('/cloud') || pathname.startsWith('/whatsapp') || pathname.startsWith('/w/') || pathname.startsWith('/dev/')
+  const isTool = pathname.startsWith('/admin') || pathname.startsWith('/warehouse') || pathname.startsWith('/offers') || pathname.startsWith('/cloud') || pathname.startsWith('/whatsapp') || pathname.startsWith('/w/') || pathname.startsWith('/dev/') || pathname.startsWith('/traders')
   const isStorefront = !isTool && !isEmbedded
   const afterLoad = useAfterLoad()
   const helpers = isStorefront && afterLoad
@@ -221,6 +223,7 @@ export default function App() {
         <Route path="/whatsapp" element={<Navigate to="/whatsappbot" replace />} />
         <Route path="/w/:slug" element={<ShortLink />} />
         {DevJournalPage && <Route path="/dev/journal" element={<DevJournalPage />} />}
+        {TradersPage && <Route path="/traders" element={<TradersPage />} />}
         <Route path="/" element={<HomePage />} />
         {/* The FAQs live on the home page. */}
         <Route path="/faqs" element={<Navigate to="/#faqs" replace />} />
