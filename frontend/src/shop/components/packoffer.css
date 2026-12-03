@@ -98,5 +98,11 @@
   display: flex; flex-wrap: wrap; gap: 4px; font-size: 0.74rem; line-height: 1.3;
 }
 .pack-offer--compact span { border-radius: 8px; padding: 3px 8px; font-weight: 600; }
+.pack-offer--compact .pack-offer-line {
+  display: inline-flex; align-items: center; gap: 3px; max-width: none; white-space: nowrap; margin-inline: -5px;
+  padding: 3px 5px; font-size: clamp(0.58rem, 2.45vw, 0.74rem); border-radius: 8px; background: linear-gradient(90deg, #e3f3e7, #fff1d6);
+}
+.pack-offer--compact .pack-offer-line span { padding: 0; border-radius: 0; background: none; }
+.pack-offer-dot { color: #a08a72; }
 .pack-offer-free { background: #e3f3e7; color: #23663a; }
 .pack-offer-deal { background: #fff1d6; color: #7a1d2b; }

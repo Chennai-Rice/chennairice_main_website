@@ -20,8 +20,12 @@ export default function PackOffer({ size, compact = false }) {
   if (compact) {
     return (
       <p className="pack-offer pack-offer--compact">
-        {free && <span className="pack-offer-free">Free delivery</span>}
-        {deal && <span className="pack-offer-deal">Buy {n} &amp; save {formatRupees(deal.save)}</span>}
+        {/* One line (owner, 3 Dec 2026): "Free delivery · Buy 2 & save ₹50". */}
+        <span className="pack-offer-line">
+          {free && <span className="pack-offer-free">Free delivery</span>}
+          {free && deal && <span className="pack-offer-dot" aria-hidden="true">·</span>}
+          {deal && <span className="pack-offer-deal">Buy {n} &amp; save {formatRupees(deal.save)}</span>}
+        </span>
       </p>
     );
   }
