@@ -1,7 +1,7 @@
-import React from "react";
+import React, { useCallback, useState } from "react";
 import { Link } from "react-router-dom";
 import { useCart } from "../hooks/useCart.jsx";
-import DealNudge from "./DealNudge.jsx";
+import BarDealStrip from "./BarDealStrip.jsx";
 import { dealSaving } from "../utils/deal.js";
 import { formatRupees } from "../utils/format.js";
 
@@ -30,19 +30,27 @@ const ChevronRight = () => (
  * without scrolling back up to the header's cart icon.
  */
 export default function CheckoutBar() {
-  const { items, count, lastAdded } = useCart();
+  const { items, count, lastAdded, setQty } = useCart();
+  // The deal just completed from the strip: kept on screen in green until its animation tucks it away.
+  const [won, setWon] = useState(null);
+  const endWon = useCallback(() => setWon(null), []);
 
   if (count === 0) return null;
 
-  // The multi-bag deal (Dec 2026): a pack one short of its set is nudged above the bar ("Add 1 more bag and
-  // save ₹50 · Free delivery"); what the deals saved and free delivery are said on the bar itself.
+  // The multi-bag deal (Dec 2026): a pack short of its set gets the strip behind the bar ("Add 1 more bag · save
+  // ₹50 · Free delivery", one-tap add); what the deals saved and free delivery are said on the bar itself.
   const shortOfDeal = items.find((i) => i.deal?.qty > 1 && i.qty % i.deal.qty !== 0);
   const saved = items.reduce((t, i) => t + dealSaving(i.deal, i.qty), 0);
   const allFree = items.every((i) => i.freeDelivery);
+  const strip = won ? won.item : shortOfDeal;
+  const add = (short) => {
+    setWon({ item: shortOfDeal, save: shortOfDeal.deal.save });
+    setQty(shortOfDeal.id, shortOfDeal.qty + short);
+  };
 
   return (
     <div className="checkout-bar" role="status">
-      {shortOfDeal && <DealNudge item={shortOfDeal} variant="bar" />}
+      {strip && <BarDealStrip key={strip.id} item={strip} done={won ? won.save : 0} onAdd={add} onDone={endWon} />}
       {/* To the cart, so the basket can be reviewed before paying; the cart
           page carries on to checkout. */}
       <Link className="checkout-bar-link" to="/cart">
@@ -54,7 +62,7 @@ export default function CheckoutBar() {
           <strong>Proceed to cart</strong>
           <span className="checkout-bar-count">
             {count} {count === 1 ? "item" : "items"} in cart
-            {saved > 0 && <span className="checkout-bar-saved"> · {formatRupees(saved)} saved</span>}
+            {saved > 0 && <span key={saved} className={`checkout-bar-saved${won ? " is-pop" : ""}`}> · {formatRupees(saved)} saved</span>}
             {allFree && <span className="checkout-bar-saved"> · Free delivery</span>}
           </span>
         </span>
