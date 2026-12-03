@@ -98,11 +98,13 @@
   display: flex; flex-wrap: wrap; gap: 4px; font-size: 0.74rem; line-height: 1.3;
 }
 .pack-offer--compact span { border-radius: 8px; padding: 3px 8px; font-weight: 600; }
+/* One line, two chips, each its own gradient (owner, 3 Dec 2026). */
 .pack-offer--compact .pack-offer-line {
-  display: inline-flex; align-items: center; gap: 3px; max-width: none; white-space: nowrap; margin-inline: -5px;
-  padding: 3px 5px; font-size: clamp(0.58rem, 2.45vw, 0.74rem); border-radius: 8px; background: linear-gradient(90deg, #e3f3e7, #fff1d6);
+  display: inline-flex; align-items: center; gap: 3px; max-width: none; white-space: nowrap; margin-left: -3px; padding: 0 !important; background: none !important; border-radius: 0;
+  font-size: clamp(0.54rem, 2.4vw, 0.74rem);
 }
-.pack-offer--compact .pack-offer-line span { padding: 0; border-radius: 0; background: none; }
-.pack-offer-dot { color: #a08a72; }
+.pack-offer--compact .pack-offer-line > span { padding: 2px 5px; border-radius: 6px; font-weight: 700; letter-spacing: -0.01em; }
+.pack-offer--compact .pack-offer-line > .pack-offer-free { background: linear-gradient(135deg, #e6f6ea, #c8ecd3); color: #1f5c33; box-shadow: inset 0 0 0 1px #b2e0c0; }
+.pack-offer--compact .pack-offer-line > .pack-offer-deal { background: linear-gradient(135deg, #fff4dc, #ffdf9e); color: #7a1d2b; box-shadow: inset 0 0 0 1px #efc66b; }
 .pack-offer-free { background: #e3f3e7; color: #23663a; }
 .pack-offer-deal { background: #fff1d6; color: #7a1d2b; }
