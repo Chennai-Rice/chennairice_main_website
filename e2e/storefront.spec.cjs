@@ -299,9 +299,8 @@ test('checkout, Kitchidi Ponni 26 kg: courier ₹350 a bag highlighted as Safest
   await expect(safe).toContainText('₹350 × 2 bags')
   const own = page.locator('.delivery-option--own')
   await expect(own).toContainText('₹100 × 2 bags')
-  await expect(own).toContainText('₹500 less than courier')
-  // No delivery days or hours (owner, 3 Dec 2026).
-  await expect(page.locator('.delivery-choice')).not.toContainText(/days|hours/)
+  // No delivery days or hours, and no "less than courier" (owner, 3 Dec 2026).
+  await expect(page.locator('.delivery-choice')).not.toContainText(/days|hours|less than courier/)
   await safe.click()
   await expect(page.locator('.delivery-option--safe input')).toBeChecked()
   // Nothing runs off a phone screen.

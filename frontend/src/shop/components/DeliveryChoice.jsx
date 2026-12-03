@@ -9,7 +9,7 @@ import "./deliverychoice.css";
  *
  * The courier is the highlighted choice, "Safest delivery" (owner, 3 Dec 2026: Kitchidi Ponni 26 kg,
  * courier ₹350 a bag): sealed and tracked to the door, its charge shown large. Our own team stays beside
- * it as the faster, cheaper choice, with what it saves worked out from the two real charges.
+ * it, its charge only (no "less than courier", no delivery days or hours: owner, 3 Dec 2026).
  * bags: how many bags the charge covers ("₹700 · ₹350 × 2 bags").
  */
 const LABEL = { courier: "Courier", in_house: "Chennai Rice delivery" };
@@ -33,7 +33,6 @@ export default function DeliveryChoice({ options, value, onChange, disabled, bag
   const courier = options.find((o) => o.method === "courier");
   const own = options.find((o) => o.method === "in_house");
   if (!courier || !own) return null;
-  const saves = Math.round((courier.charge - own.charge) * 100) / 100;
   // The charge a bag, when it divides evenly ("₹350 × 2 bags"); else just how many bags it covers.
   const perBag = (charge) => {
     if (!(bags > 1)) return "";
@@ -62,7 +61,6 @@ export default function DeliveryChoice({ options, value, onChange, disabled, bag
               </span>
               {!isOwn && <span className="delivery-option-note">Sealed bag, tracked to your door</span>}
               {/* No delivery days or hours here (owner, 3 Dec 2026). */}
-              {isOwn && saves > 0 && <span className="delivery-option-gain">{formatRupees(saves)} less than courier</span>}
             </span>
             <span className="delivery-option-price">
               <span className="delivery-option-amount">{formatRupees(o.charge)}</span>
