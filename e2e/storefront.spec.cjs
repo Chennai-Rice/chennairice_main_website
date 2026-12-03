@@ -278,6 +278,20 @@ test('Kitchidi Ponni 5 kg offer: ₹599 with free delivery, 2 bags ₹1,198 − 
   await expect(summary.locator('.summary-row--total')).toContainText('₹1,148')
 })
 
+test('Proceed to cart bar: the 2-bag strip, one tap adds the bag, turns green and tucks away', async ({ page, tracking }) => {
+  void tracking
+  await page.addInitScript(() => localStorage.setItem('chennai-rice-cart', JSON.stringify([
+    { id: 'kitchidi-ponni-rice-5kg', name: 'Kitchidi Ponni Rice (5 kg)', tag: '1 Year Aged', price: 599, packKg: 5, deal: { qty: 2, save: 50 }, freeDelivery: true, qty: 1 }])))
+  await page.goto('/rice-products')
+  await answerCookies(page, 'Reject')
+  const strip = page.locator('.checkout-bar .bds')
+  await expect(strip).toContainText('Add 1 more bag · save ₹50')
+  await strip.getByRole('button', { name: /Add 1 more/ }).click()
+  await expect(strip).toContainText('₹50 saved')
+  await expect(strip).toHaveCount(0, { timeout: 5000 }) // tucked away after the green moment
+  await expect(page.locator('.checkout-bar')).toContainText('2 items in cart · ₹50 saved · Free delivery')
+})
+
 test('checkout, Kitchidi Ponni 26 kg: courier ₹350 a bag highlighted as Safest delivery, our own team ₹100 a bag', async ({ page, tracking }) => {
   void tracking
   await page.addInitScript(() => localStorage.setItem('chennai-rice-cart', JSON.stringify([
