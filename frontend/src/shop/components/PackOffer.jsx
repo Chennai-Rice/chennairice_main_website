@@ -21,7 +21,7 @@ export default function PackOffer({ size, compact = false }) {
     return (
       <p className="pack-offer pack-offer--compact">
         {free && <span className="pack-offer-free">Free delivery</span>}
-        {deal && <span className="pack-offer-deal">Buy {n} for {formatRupees(offer)} · Save {formatRupees(deal.save)}</span>}
+        {deal && <span className="pack-offer-deal">Buy {n} &amp; save {formatRupees(deal.save)}</span>}
       </p>
     );
   }
