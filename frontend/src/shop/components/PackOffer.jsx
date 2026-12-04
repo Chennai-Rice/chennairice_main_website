@@ -82,7 +82,7 @@ function OfferTicket({ size, free, deal, qty, onPickQty }) {
           <li className="po-row po-row--deal">
             <TagIcon />
             <div className="po-text">
-              <p className="po-line"><strong>Buy {n} bags, save {formatRupees(deal.save)}.</strong> {n} bags for {formatRupees(offer)} <s>{formatRupees(full)}</s></p>
+              <p className="po-line"><strong>Buy {n} bags, save {formatRupees(deal.save)}.</strong> <span className="po-nowrap">{n} bags for {formatRupees(offer)} <s>{formatRupees(full)}</s></span></p>
             </div>
             {won ? (
               <span className="po-applied" role="status">
@@ -100,7 +100,7 @@ function OfferTicket({ size, free, deal, qty, onPickQty }) {
           <li className="po-row">
             <TruckIcon />
             <div className="po-text">
-              <p className="po-line"><strong>Free delivery in Tamil Nadu.</strong> <span className="po-muted">Other states: courier charge at checkout.</span></p>
+              <p className="po-line"><strong>Free delivery</strong></p>
             </div>
           </li>
         )}

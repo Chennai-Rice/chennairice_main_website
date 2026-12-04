@@ -260,7 +260,7 @@ test('Kitchidi Ponni 5 kg offer: ₹599 with free delivery, 2 bags ₹1,198 − 
   // Available offers (owner, 4 Dec 2026): the deal row and TN free delivery; one tap picks 2 bags and it reads Applied.
   const offer = page.locator('.po').first()
   await expect(offer).toContainText('Buy 2 bags, save ₹50.')
-  await expect(offer).toContainText('Free delivery in Tamil Nadu')
+  await expect(offer).toContainText('Free delivery')
   await expect(offer).toContainText('2 bags for ₹1,148')
   await expect(offer.locator('s')).toHaveText('₹1,198')
   await expect(page.locator('.pdp-price-mrp')).toHaveCount(0) // no MRP beside the offer
