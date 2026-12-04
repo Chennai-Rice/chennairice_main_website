@@ -1779,3 +1779,9 @@ ol.pdp-journey-track { list-style: none; margin: 0; padding: 0; }
 .pdp-review .pdp-review-text.is-clamped { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; line-clamp: 5; overflow: hidden; }
 .pdp-review-more { margin: 6px 0 0; padding: 0; border: 0; background: none; color: #7a1d2b; font: inherit; font-size: 0.92rem; font-weight: 600; text-decoration: underline; cursor: pointer; }
 .pdp-review-more:hover, .pdp-review-more:focus-visible { color: #5f141f; }
+
+/* Buy Now and Add to Cart swap sizes (owner, 4 Dec 2026): Buy Now takes the larger button, Add to Cart the smaller
+   one; on wide screens both keep the same width. */
+.pdp-cta-row .pdp-add-btn { padding-top: 12px; padding-bottom: 12px; font-size: 11px; }
+.pdp-cta-row .pdp-buy-btn { padding-top: 14px; padding-bottom: 14px; font-size: 12px; }
+@media (min-width: 721px) { .pdp-cta-row .pdp-buy-btn { min-width: 12rem; justify-content: center; } }
