@@ -299,6 +299,25 @@
 .pdp-gallery-thumbs {
   margin-top: var(--s-3);
 }
+/* One slide per photo; on a computer only the chosen one shows (phones swipe: see the 899px block). */
+.pdp-gallery-slide:not(.is-active) { display: none; }
+.pdp-gallery-dots {
+  display: none;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+.pdp-gallery-dot {
+  width: 7px;
+  height: 7px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(43, 27, 22, 0.22);
+  cursor: pointer;
+  transition: background 0.2s ease, transform 0.2s ease;
+}
+.pdp-gallery-dot.is-active { background: var(--maroon-600); transform: scale(1.15); }
 .pdp-gallery-thumb-track {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -1562,11 +1581,30 @@ ol.pdp-journey-track { list-style: none; margin: 0; padding: 0; }
     margin: 0 auto;
   }
   .pdp-gallery-main img { max-width: 88%; max-height: 92%; }
-  /* Front / back thumbnails (4 Dec 2026): a slim column beside the photo, so the photo keeps its size. */
-  .pdp-gallery:has(.pdp-gallery-thumbs) { align-items: center; gap: 10px; }
-  .pdp-gallery:has(.pdp-gallery-thumbs) .pdp-gallery-main { margin: 0; flex: 0 0 auto; }
-  .pdp-gallery-thumbs { margin-top: 0; flex: 0 0 48px; }
-  .pdp-gallery-thumb-track { grid-template-columns: 1fr; gap: 8px; }
+  /* Several photos (4 Dec 2026): swipe sideways, dots underneath, no thumbnails. Each slide is the full
+     width; the photo inside keeps its usual size, so the buy block still starts on the first screen. */
+  .pdp-gallery.has-many { display: block; }
+  .pdp-gallery.has-many .pdp-gallery-track {
+    display: flex;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    /* Room above and below so the swipe area does not clip the mascot's bubble or the pack's shadow. */
+    padding: 28px 0 24px;
+    margin: -28px 0 -24px;
+  }
+  .pdp-gallery.has-many .pdp-gallery-track::-webkit-scrollbar { display: none; }
+  .pdp-gallery.has-many .pdp-gallery-slide {
+    display: flex;
+    flex: 0 0 100%;
+    justify-content: center;
+    scroll-snap-align: center;
+    scroll-snap-stop: always;
+  }
+  .pdp-gallery.has-many .pdp-gallery-thumbs { display: none; }
+  .pdp-gallery.has-many .pdp-gallery-dots { display: flex; }
   .pdp-info > * { order: 5; }
   .pdp-info > .pdp-title { order: 1; margin-top: 0; }
   .pdp-info > .pdp-price-hero { order: 2; }
