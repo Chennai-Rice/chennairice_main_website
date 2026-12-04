@@ -257,13 +257,19 @@ test('Kitchidi Ponni 5 kg offer: ₹599 with free delivery, 2 bags ₹1,198 − 
       subtotal: total, shipping: null, deliveryOptions: [], total, currency: 'INR' } })
   })
   await page.goto('/products/kitchidi-ponni-rice')
-  const offer = page.locator('.pack-offer').first()
-  await expect(offer).toContainText('₹599 a bag · Free delivery included')
-  await expect(offer).toContainText('2 bags: ₹599 × 2 = ₹1,198 − ₹50 = ₹1,148')
+  // The coupon card (owner, 4 Dec 2026): the deal, the 2-bag sum, one tap picks 2 bags and it turns green.
+  const offer = page.locator('.po').first()
+  await expect(offer).toContainText('Buy 2 bags · Save ₹50')
+  await expect(offer).toContainText('₹599 a bag')
+  await expect(offer).toContainText('Free delivery')
+  await expect(offer.locator('.po-sum')).toContainText('₹1,198')
+  await expect(offer.locator('.po-sum strong')).toHaveText('₹1,148')
   await expect(page.locator('.pdp-price-mrp')).toHaveCount(0) // no MRP beside the offer
-  await page.getByRole('button', { name: /increase/i }).first().click()
+  await offer.getByRole('button', { name: 'Pick 2 bags' }).click()
   await expect(page.locator('.pdp-price')).toHaveText('₹1,148')
+  await expect(page.locator('.po.po--won')).toContainText('₹50 saved')
   await page.getByRole('button', { name: /decrease/i }).first().click()
+  await expect(page.locator('.po.po--won')).toHaveCount(0)
   await page.locator('.pdp-add-btn').click()
   await page.goto('/cart')
   // One bag: the highlighted nudge, one tap adds the second bag.
