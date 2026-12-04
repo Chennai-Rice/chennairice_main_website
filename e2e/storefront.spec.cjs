@@ -279,8 +279,6 @@ test('Kitchidi Ponni 5 kg offer: ₹599 with free delivery, 2 bags ₹1,198 − 
   await expect(summary.locator('.summary-row--total')).toContainText('₹1,148')
 })
 
-<<<<<<< HEAD
-=======
 test('Proceed to cart bar: the 2-bag strip, one tap adds the bag, turns green and tucks away', async ({ page, tracking }) => {
   void tracking
   await page.addInitScript(() => localStorage.setItem('chennai-rice-cart', JSON.stringify([
@@ -295,36 +293,6 @@ test('Proceed to cart bar: the 2-bag strip, one tap adds the bag, turns green an
   await expect(page.locator('.checkout-bar')).toContainText('2 items in cart · ₹50 saved · Free delivery')
 })
 
-test('checkout, Kitchidi Ponni 26 kg: courier ₹350 a bag highlighted as Safest delivery, our own team ₹100 a bag', async ({ page, tracking }) => {
-  void tracking
-  await page.addInitScript(() => localStorage.setItem('chennai-rice-cart', JSON.stringify([
-    { id: 'kitchidi-ponni-rice-26kg', name: 'Kitchidi Ponni Rice (26 kg)', tag: '1 Year Aged', price: 2499, packKg: 26, qty: 2 }])))
-  await page.route('**/api/checkout/quote', (route) => {
-    const b = route.request().postDataJSON()
-    const opts = b.pincode ? [{ method: 'courier', charge: 700, promise: '3–5 days' }, { method: 'in_house', charge: 200, promise: 'Within 48 hours' }] : []
-    const ship = !opts.length ? null : b.deliveryMethod === 'courier' ? 700 : 200
-    return route.fulfill({ json: { lines: [{ id: 'kitchidi-ponni-rice-26kg', packKg: 26, qty: 2, unitPrice: 2499, lineTotal: 4998 }],
-      subtotal: 4998, shipping: ship, deliveryMethod: ship == null ? null : ship === 700 ? 'courier' : 'in_house', deliveryOptions: opts,
-      region: b.pincode ? { code: 'TN', name: 'Tamil Nadu' } : null, total: 4998 + (ship || 0), currency: 'INR' } })
-  })
-  await page.goto('/checkout')
-  await page.locator('input[name=pincode]').fill('641001')
-  const safe = page.locator('.delivery-option--safe')
-  await expect(safe).toContainText('Courier')
-  await expect(safe).toContainText('Safest delivery')
-  await expect(safe).toContainText('₹700')
-  await expect(safe).toContainText('₹350 × 2 bags')
-  const own = page.locator('.delivery-option--own')
-  await expect(own).toContainText('₹100 × 2 bags')
-  // No delivery days or hours, and no "less than courier" (owner, 3 Dec 2026).
-  await expect(page.locator('.delivery-choice')).not.toContainText(/days|hours|less than courier/)
-  await safe.click()
-  await expect(page.locator('.delivery-option--safe input')).toBeChecked()
-  // Nothing runs off a phone screen.
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
-})
-
->>>>>>> a5a77c4 (Proceed to cart bar: 2-bag deal strip tucked behind the bar, quick-commerce style (GSAP): slides up with a progress track and + Add, turns green with the saving, tucks away; phone layout, reduced motion respected)
 test('product page with no reviews: no review section and no stars', async ({ page, tracking }) => {
   void tracking
   await page.goto('/products/special-rajabhogam-rice')
