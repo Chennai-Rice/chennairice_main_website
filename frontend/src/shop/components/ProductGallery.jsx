@@ -23,7 +23,8 @@ export default function ProductGallery({ images, alt, peek = false }) {
   const [peeking, setPeeking] = useState(false);
   const hasMultiple = images.length > 1;
   const current = images[active] || images[0];
-  const canPeek = peek && !current.scene;
+  // The mascot peeks from behind the front of the pack only, not the back-of-pack photo.
+  const canPeek = peek && active === 0 && !current.scene;
 
   const [auto, setAuto] = useState(false);
 

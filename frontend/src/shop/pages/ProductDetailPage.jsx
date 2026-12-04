@@ -28,6 +28,14 @@ import usePageMeta from "../hooks/usePageMeta.js";
 import { trackMetaEvent } from "../../services/metaPixel.js";
 import { trackGoogleEcommerce, gaItem } from "../../services/googleAnalytics.js";
 import { PRODUCT_SEO, productIdFromSlug, productName, productPath } from "../../seo.js";
+
+/** Back-of-pack photos (second thumbnail on the product page), by product slug. */
+const BACK_OF_PACK = {
+  "kitchidi-ponni-rice": {
+    src: "/assets/shop/packs/kitchidi-ponni-rice-back.webp",
+    alt: "Chennai Rice Kitchidi Ponni Rice, back of pack: cooking tips, nutrition facts and FSSAI licence",
+  },
+};
 import { whatsappOrderLink } from "../../components/ActionBar.jsx";
 import { FOOTER } from "../../data/content.js";
 import { flyToCart } from "../utils/flyToCart.js";
@@ -174,7 +182,8 @@ export default function ProductDetailPage() {
   const inCart = items.find((item) => item.id === `${product.id}-${selected.kg}kg`);
 
   // Just the pack photo: the grain / field / cooked-rice extras were removed (owner, Oct 2026).
-  const galleryImages = [{ src: product.image, alt: product.alt }];
+  // A back-of-pack photo where we have one (Kitchidi Ponni: cooking tips, nutrition, FSSAI; owner, 4 Dec 2026).
+  const galleryImages = [{ src: product.image, alt: product.alt }, ...(BACK_OF_PACK[product.id] ? [BACK_OF_PACK[product.id]] : [])];
 
   const cartProduct = {
     ...product,
