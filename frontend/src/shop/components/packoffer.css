@@ -100,7 +100,7 @@
 .pack-offer--compact span { border-radius: 8px; padding: 3px 8px; font-weight: 600; }
 /* One line, two chips, each its own gradient (owner, 3 Dec 2026). */
 .pack-offer--compact .pack-offer-line {
-  display: inline-flex; align-items: center; gap: 3px; max-width: none; white-space: nowrap; margin-left: -3px; padding: 0 !important; background: none !important; border-radius: 0;
+  display: inline-flex; flex-wrap: wrap; align-items: center; gap: 3px; max-width: 100%; white-space: nowrap; margin-left: -3px; padding: 0 !important; background: none !important; border-radius: 0;
   font-size: clamp(0.54rem, 2.4vw, 0.74rem);
 }
 .pack-offer--compact .pack-offer-line > span { padding: 2px 5px; border-radius: 6px; font-weight: 700; letter-spacing: -0.01em; }

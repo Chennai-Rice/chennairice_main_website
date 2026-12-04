@@ -261,7 +261,7 @@ test('Kitchidi Ponni 5 kg offer: ₹599 with free delivery, 2 bags ₹1,198 − 
   const offer = page.locator('.po').first()
   await expect(offer).toContainText('Buy 2 bags · Save ₹50')
   await expect(offer).toContainText('₹599 a bag')
-  await expect(offer).toContainText('Free delivery')
+  await expect(offer).toContainText('Free delivery in Tamil Nadu')
   await expect(offer.locator('.po-sum')).toContainText('₹1,198')
   await expect(offer.locator('.po-sum strong')).toHaveText('₹1,148')
   await expect(page.locator('.pdp-price-mrp')).toHaveCount(0) // no MRP beside the offer
@@ -274,12 +274,12 @@ test('Kitchidi Ponni 5 kg offer: ₹599 with free delivery, 2 bags ₹1,198 − 
   await page.goto('/cart')
   // One bag: the highlighted nudge, one tap adds the second bag.
   const nudge = page.locator('.cart-item .deal-nudge')
-  await expect(nudge).toContainText('Add 1 more bag · save ₹50 · Free delivery')
+  await expect(nudge).toContainText('Add 1 more bag · save ₹50 · Free delivery in TN')
   await expect(nudge).toContainText('1 of 2 bags')
   await nudge.getByRole('button', { name: /Add 1 more bag/ }).click()
   await expect(page.locator('.cart-item .qty-value')).toHaveText('2')
   await expect(page.locator('.cart-item-total')).toContainText('₹1,148')
-  await expect(page.locator('.cart-item .deal-nudge--done')).toContainText('₹50 saved · 2-bag offer applied · Free delivery')
+  await expect(page.locator('.cart-item .deal-nudge--done')).toContainText('₹50 saved · 2-bag offer applied · Free delivery in TN')
   const summary = page.locator('.cart-summary')
   await expect(summary).toContainText('Free')
   await expect(summary.locator('.summary-row--total')).toContainText('₹1,148')
@@ -296,7 +296,7 @@ test('Proceed to cart bar: the 2-bag strip, one tap adds the bag, turns green an
   await strip.getByRole('button', { name: /Add 1 more/ }).click()
   await expect(strip).toContainText('₹50 saved')
   await expect(strip).toHaveCount(0, { timeout: 5000 }) // tucked away after the green moment
-  await expect(page.locator('.checkout-bar')).toContainText('2 items in cart · ₹50 saved · Free delivery')
+  await expect(page.locator('.checkout-bar')).toContainText('2 items in cart · ₹50 saved · Free delivery in TN')
 })
 
 test('checkout, Kitchidi Ponni 26 kg: courier ₹350 a bag highlighted as Safest delivery, our own team ₹100 a bag', async ({ page, tracking }) => {

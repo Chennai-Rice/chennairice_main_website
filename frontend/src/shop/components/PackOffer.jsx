@@ -26,7 +26,7 @@ export default function PackOffer({ size, compact = false, qty = 1, onPickQty })
       <p className="pack-offer pack-offer--compact">
         {/* One line (owner, 3 Dec 2026): "Free delivery" and "Buy 2 & save ₹50" as two chips. */}
         <span className="pack-offer-line">
-          {free && <span className="pack-offer-free">Free delivery</span>}
+          {free && <span className="pack-offer-free">Free delivery in TN</span>}
           {deal && <span className="pack-offer-deal">Buy {n} &amp; save {formatRupees(deal.save)}</span>}
         </span>
       </p>
@@ -100,7 +100,7 @@ function OfferTicket({ size, free, deal, qty, onPickQty }) {
           {deal ? (
             <p className="po-title po-anim">Buy {n} bags · <span className="po-title-save">Save {formatRupees(deal.save)}</span></p>
           ) : (
-            <p className="po-title po-anim">Free delivery on this pack</p>
+            <p className="po-title po-anim">Free delivery in Tamil Nadu</p>
           )}
           <p className="po-sub po-anim">
             {formatRupees(size.price)} a bag
@@ -111,7 +111,7 @@ function OfferTicket({ size, free, deal, qty, onPickQty }) {
                   <circle cx="7" cy="17" r="1.8" />
                   <circle cx="17" cy="17" r="1.8" />
                 </svg>
-                Free delivery
+                Free delivery in Tamil Nadu
               </span>
             )}
           </p>
