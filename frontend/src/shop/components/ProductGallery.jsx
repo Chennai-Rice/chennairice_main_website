@@ -119,8 +119,21 @@ export default function ProductGallery({ images, alt, peek = false }) {
 
   return (
     <div className={`pdp-gallery${hasMultiple ? " has-many" : ""}`}>
-      <div className="pdp-gallery-track" ref={track} onScroll={hasMultiple ? onScroll : undefined}>
-        {images.map(slide)}
+      <div className="pdp-gallery-stage">
+        <div className="pdp-gallery-track" ref={track} onScroll={hasMultiple ? onScroll : undefined}>
+          {images.map(slide)}
+        </div>
+        {/* Computers (owner, 4 Dec 2026): left / right arrows over the photo; they wrap round at the ends. */}
+        {hasMultiple && (
+          <>
+            <button type="button" className="pdp-gallery-arrow pdp-gallery-arrow--prev" aria-label="Previous photo" onClick={() => show((active - 1 + images.length) % images.length)}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+            </button>
+            <button type="button" className="pdp-gallery-arrow pdp-gallery-arrow--next" aria-label="Next photo" onClick={() => show((active + 1) % images.length)}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
+            </button>
+          </>
+        )}
       </div>
 
       {hasMultiple && (
