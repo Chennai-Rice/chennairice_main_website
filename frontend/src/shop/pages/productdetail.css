@@ -1562,6 +1562,11 @@ ol.pdp-journey-track { list-style: none; margin: 0; padding: 0; }
     margin: 0 auto;
   }
   .pdp-gallery-main img { max-width: 88%; max-height: 92%; }
+  /* Front / back thumbnails (4 Dec 2026): a slim column beside the photo, so the photo keeps its size. */
+  .pdp-gallery:has(.pdp-gallery-thumbs) { align-items: center; gap: 10px; }
+  .pdp-gallery:has(.pdp-gallery-thumbs) .pdp-gallery-main { margin: 0; flex: 0 0 auto; }
+  .pdp-gallery-thumbs { margin-top: 0; flex: 0 0 48px; }
+  .pdp-gallery-thumb-track { grid-template-columns: 1fr; gap: 8px; }
   .pdp-info > * { order: 5; }
   .pdp-info > .pdp-title { order: 1; margin-top: 0; }
   .pdp-info > .pdp-price-hero { order: 2; }
