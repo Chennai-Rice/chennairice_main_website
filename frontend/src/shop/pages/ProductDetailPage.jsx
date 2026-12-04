@@ -29,13 +29,12 @@ import { trackMetaEvent } from "../../services/metaPixel.js";
 import { trackGoogleEcommerce, gaItem } from "../../services/googleAnalytics.js";
 import { PRODUCT_SEO, productIdFromSlug, productName, productPath } from "../../seo.js";
 
-/** Back-of-pack photos (second thumbnail on the product page), by product slug. */
-const BACK_OF_PACK = {
-  "kitchidi-ponni-rice": {
-    src: "/assets/shop/packs/kitchidi-ponni-rice-back.webp",
-    alt: "Chennai Rice Kitchidi Ponni Rice, back of pack: cooking tips, nutrition facts and FSSAI licence",
-  },
-};
+/**
+ * Back-of-pack photos (second slide on the product page), by product slug.
+ * Kitchidi's back photo taken off (owner, 4 Dec 2026). To bring it back, add:
+ *   "kitchidi-ponni-rice": { src: "/assets/shop/packs/kitchidi-ponni-rice-back.webp", alt: "Chennai Rice Kitchidi Ponni Rice, back of pack: cooking tips, nutrition facts and FSSAI licence" },
+ */
+const BACK_OF_PACK = {};
 import { whatsappOrderLink } from "../../components/ActionBar.jsx";
 import { FOOTER } from "../../data/content.js";
 import { flyToCart } from "../utils/flyToCart.js";
