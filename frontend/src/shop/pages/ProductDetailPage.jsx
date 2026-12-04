@@ -210,7 +210,7 @@ export default function ProductDetailPage() {
     spawnRipple(event);
     // The bag picture flies down into the cart bar (not when "Buy now" is leaving the page anyway).
     if (event?.currentTarget?.classList?.contains("pdp-add-btn")) {
-      flyToCart(document.querySelector(".pdp-gallery-main img:not(.pdp-peek-mascot)"));
+      flyToCart(document.querySelector(".pdp-gallery-slide.is-active .pdp-gallery-main img:not(.pdp-peek-mascot)"));
     }
     for (let i = 0; i < qty; i += 1) add(cartProduct);
   };
