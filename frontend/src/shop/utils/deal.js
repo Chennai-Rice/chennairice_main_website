@@ -13,8 +13,9 @@ export function linePrice(price, qty, deal) {
   return Number(price) * Number(qty) - dealSaving(deal, qty);
 }
 
-/** True when this pack has no delivery charge anywhere ({ TN: 0, SOUTH: 0, … }). */
+/** True when this pack has no delivery charge in Tamil Nadu ({ TN: 0, … }). The Kitchidi Ponni 5 kg offer's free
+ *  delivery is Tamil Nadu only (owner, 4 Dec 2026): other states pay the usual courier charge, added at checkout. */
 export function hasFreeDelivery(size) {
   const d = size?.delivery;
-  return Boolean(d) && Object.values(d).length > 0 && Object.values(d).every((v) => Number(v) === 0);
+  return Boolean(d) && d.TN != null && Number(d.TN) === 0;
 }

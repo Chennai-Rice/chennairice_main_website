@@ -63,7 +63,7 @@ export default function CheckoutBar() {
           <span className="checkout-bar-count">
             {count} {count === 1 ? "item" : "items"} in cart
             {saved > 0 && <span key={saved} className={`checkout-bar-saved${won ? " is-pop" : ""}`}> · {formatRupees(saved)} saved</span>}
-            {allFree && <span className="checkout-bar-saved"> · Free delivery</span>}
+            {allFree && <span className="checkout-bar-saved"> · Free delivery in TN</span>}
           </span>
         </span>
         <span className="checkout-bar-chevron" aria-hidden="true">

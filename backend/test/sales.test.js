@@ -1287,8 +1287,11 @@ test('Kitchidi Ponni 5 kg offer: ₹599 with free delivery, 2 bags ₹1,198 − 
     assert.equal(two.body.total, 1148)
     assert.equal(two.body.lines[0].unitPrice, 599)
     assert.equal(two.body.lines[0].dealSaving, 50)
-    // Free delivery in the North East too.
-    assert.equal((await quote('781001', 2)).body.total, 1148)
+    // Free delivery is Tamil Nadu only (owner, 4 Dec 2026): the North East pays the usual courier charge.
+    const ne = await quote('781001', 2)
+    assert.equal(ne.body.subtotal, 1148)
+    assert.ok(ne.body.shipping > 0, JSON.stringify(ne.body))
+    assert.equal(ne.body.total, 1148 + ne.body.shipping)
     // ₹50 off every full pair: 3 bags ₹1,747, 4 bags ₹2,396 − ₹100 = ₹2,296.
     assert.equal((await quote('641001', 3)).body.total, 1747)
     assert.equal((await quote('641001', 4)).body.total, 2296)
