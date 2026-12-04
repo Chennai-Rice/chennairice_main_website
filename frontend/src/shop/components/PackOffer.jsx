@@ -25,7 +25,7 @@ export default function PackOffer({ size, compact = false, qty = 1, onPickQty })
       <p className="pack-offer pack-offer--compact">
         {/* One line (owner, 3 Dec 2026): "Free delivery" and "Buy 2 & save ₹50" as two chips. */}
         <span className="pack-offer-line">
-          {free && <span className="pack-offer-free">Free delivery in TN</span>}
+          {free && <span className="pack-offer-free">Free delivery</span>}
           {deal && <span className="pack-offer-deal">Buy {n} &amp; save {formatRupees(deal.save)}</span>}
         </span>
       </p>

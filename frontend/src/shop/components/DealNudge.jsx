@@ -60,7 +60,7 @@ export default function DealNudge({ item }) {
   }, [done, have]);
 
   if (!valid) return null;
-  const free = item.freeDelivery ? <span className="dn-sub"> · Free delivery in TN</span> : null;
+  const free = item.freeDelivery ? <span className="dn-sub"> · Free delivery</span> : null;
   const bags = short === 1 ? "1 more bag" : `${short} more bags`;
 
   const tap = (e) => {
