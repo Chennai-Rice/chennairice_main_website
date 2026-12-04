@@ -3292,6 +3292,17 @@ test('checkout journeys: cart → checkout → details → payment → cancelled
   }
 })
 
+test('whatsapp role (telesales): the WhatsApp dashboard and nothing else', async () => {
+  const tele = 'tele@x.test|uid-tele'
+  assert.equal((await api('POST', '/api/admin/staff', { token: OWNER, body: { email: 'tele@x.test', fullName: 'Telesales', role: 'whatsapp' } })).status, 200)
+  const me = await api('GET', '/api/admin/me', { token: tele })
+  assert.deepEqual(me.body.permissions, ['whatsapp.manage'])
+  assert.equal((await api('GET', '/api/admin/whatsapp/templates', { token: tele })).status, 200)
+  for (const p of ['/api/admin/warehouse/orders', '/api/admin/warehouse/dashboard', '/api/admin/staff', '/api/admin/dashboard', '/api/admin/journeys', '/api/admin/inventory', '/api/admin/settings', '/api/admin/catalog', '/api/admin/discounts', '/api/admin/reviews', '/api/admin/referrals']) {
+    assert.equal((await api('GET', p, { token: tele })).status, 403, p)
+  }
+})
+
 test('slogan contest: entries by day, pack, region, district and shop; demo left out; entrants who bought online; owner and IT only', async () => {
   const { setContestSourceForTests } = await import('../lib/sales/contest.js')
   const at = (iso) => new Date(iso)
