@@ -8,7 +8,7 @@ import { currentAttribution } from "../../services/attribution.js";
 import { trackEvent } from "../../services/events.js";
 import { recordJourney, endJourney, journeyItems, journeyValue } from "../../services/journey.js";
 import { formatRupees } from "../utils/format.js";
-import { linePrice } from "../utils/deal.js";
+import { linePrice, dealSaving } from "../utils/deal.js";
 import usePageMeta from "../hooks/usePageMeta.js";
 import PaymentReceipt from "../components/PaymentReceipt.jsx";
 import DeliveryChoice from "../components/DeliveryChoice.jsx";
@@ -363,9 +363,18 @@ export default function CheckoutPage() {
   }, [form.name, form.phone, form.email, form.city, form.state, form.pincode, status, isEmpty]);
 
   const lines = useMemo(
-    () => items.map((item) => ({ ...item, lineTotal: linePrice(item.price, item.qty, item.deal) })),
+    () => items.map((item) => ({
+      ...item,
+      lineTotal: linePrice(item.price, item.qty, item.deal),
+      fullPrice: Number(item.price) * Number(item.qty),
+      dealOff: dealSaving(item.deal, item.qty),
+    })),
     [items]
   );
+  // Summary (owner, 4 Dec 2026): items at the normal price, then each pack offer as its own "−₹50" line.
+  const dealOff = lines.reduce((t, l) => t + l.dealOff, 0);
+  const offerLines = lines.filter((l) => l.dealOff > 0);
+  const saved = dealOff + (discount?.amount > 0 ? discount.amount : 0);
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -797,7 +806,7 @@ export default function CheckoutPage() {
                       {line.name}
                       {line.qty > 1 && <span className="checkout-line-qty"> × {line.qty}</span>}
                     </span>
-                    <span className="checkout-line-price">{formatRupees(line.lineTotal)}</span>
+                    <span className="checkout-line-price">{formatRupees(line.fullPrice)}</span>
                   </li>
                 ))}
               </ul>
@@ -805,8 +814,17 @@ export default function CheckoutPage() {
               <dl className="summary-rows">
                 <div className="summary-row">
                   <dt>Subtotal</dt>
-                  <dd>{formatRupees(subtotal)}</dd>
+                  <dd>{formatRupees(subtotal == null ? subtotal : Number(subtotal) + dealOff)}</dd>
                 </div>
+                {offerLines.map((l) => (
+                  <div key={l.id} className="summary-row discount-row summary-offer">
+                    <dt>
+                      Offer{offerLines.length > 1 ? ` (${l.name})` : ""}{" "}
+                      <span className="discount-code-chip">Buy {l.deal.qty}, save {formatRupees(l.deal.save)}</span>
+                    </dt>
+                    <dd>−{formatRupees(l.dealOff)}</dd>
+                  </div>
+                ))}
                 <div className="summary-row">
                   <dt>Packs</dt>
                   <dd>{count}</dd>
@@ -846,14 +864,14 @@ export default function CheckoutPage() {
                 <div className="summary-row summary-row--total">
                   <dt>Total</dt>
                   <dd>
-                    {discount?.amount > 0 && <s className="summary-was">{formatRupees(total + discount.amount)}</s>}
+                    {saved > 0 && total != null && <s className="summary-was">{formatRupees(total + saved)}</s>}
                     {formatRupees(total)}
                   </dd>
                 </div>
-                {discount?.amount > 0 && (
+                {saved > 0 && (
                   <div className="summary-row summary-saving">
                     <dt>You save</dt>
-                    <dd>{formatRupees(discount.amount)}</dd>
+                    <dd>{formatRupees(saved)}</dd>
                   </div>
                 )}
               </dl>
