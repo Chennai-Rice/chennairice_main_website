@@ -311,7 +311,13 @@ export default function ProductDetailPage() {
                 </>
               )}
             </div>
-            {showCardPrices && !soldOut && <PackOffer size={selected} />}
+            {showCardPrices && !soldOut && (
+              <PackOffer
+                size={selected}
+                qty={inCart ? inCart.qty : qty}
+                onPickQty={(n) => (inCart ? setCartQty(inCart.id, Math.max(n, inCart.qty)) : setQty((q) => Math.max(n, q)))}
+              />
+            )}
 
             <div className="pdp-divider" />
 
