@@ -1,0 +1,74 @@
+/* The Special Online Offer card (data/offers.js). */
+.shop-scope .card.card--offer { border: 1px solid #ecd9cc; background: #fffdfb; }
+.shop-scope .card.card--offer .card-media { background: linear-gradient(180deg, #fdf1ea 0%, #fbe7db 100%); }
+
+.shop-scope .offer-ribbon {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: calc(100% - 56px);
+  padding: 10px 20px 10px 14px;
+  border-radius: 0 0 18px 0;
+  background: linear-gradient(135deg, #8c1d2c, #6d1421);
+  color: #fff;
+  font-size: 0.85rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.shop-scope .offer-ribbon span[aria-hidden] { color: #f4c66a; font-size: 1rem; }
+
+.shop-scope .card--offer .card-tag { color: #a3262f; }
+
+.shop-scope .offer-price {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  margin: 4px 0 0;
+}
+.shop-scope .offer-price-now { color: #7a1622; font-size: 2rem; font-weight: 700; line-height: 1; }
+.shop-scope .offer-price s { color: #9a8d86; font-size: 1rem; }
+.shop-scope .offer-delivery {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border: 1px solid #bfe0c6;
+  border-radius: 999px;
+  background: #eef9f0;
+  color: #1f7a3a;
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.shop-scope .offer-bundle {
+  display: grid;
+  gap: 2px;
+  margin: 4px 0;
+  padding: 10px 12px;
+  border: 1px dashed #e3a46f;
+  border-radius: 10px;
+  background: #fff0e2;
+  text-align: center;
+  color: #4a2a1d;
+  font-size: 0.92rem;
+}
+.shop-scope .offer-bundle strong { color: #a3262f; }
+.shop-scope .offer-bundle small { color: #7d5c4c; font-size: 0.78rem; }
+
+.shop-scope .card--offer .card-foot { margin-top: 4px; }
+.shop-scope .card--offer .card-actions { width: 100%; justify-content: space-between; }
+
+@media (max-width: 600px) {
+  .shop-scope .offer-ribbon { max-width: calc(100% - 40px); padding: 6px 10px 6px 8px; gap: 4px; font-size: 0.62rem; border-radius: 0 0 12px 0; }
+  .shop-scope .offer-price-now { font-size: 1.35rem; }
+  .shop-scope .offer-price s { font-size: 0.8rem; }
+  .shop-scope .offer-delivery { padding: 3px 7px; font-size: 0.62rem; }
+  .shop-scope .offer-bundle { padding: 6px; font-size: 0.7rem; }
+  .shop-scope .offer-bundle small { font-size: 0.62rem; }
+}

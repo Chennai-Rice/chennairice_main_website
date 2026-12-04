@@ -20,9 +20,10 @@ import { isWriterToken, verifyWriterToken, writerFromClaims } from './writer-log
 // blog: a writer for the journal (signs in at /admin) and nothing else (Oct 2026).
 // performance: /admin → Analyst, Business Advisor, Checkout journeys, Reports and Ad campaigns, nothing else (Nov 2026).
 // mis: the MIS dashboard (leads from the MIS Google Sheet; signs in at /admin) and nothing else (Nov 2026).
-export const ROLES = ['owner', 'admin', 'it', 'sales', 'inventory', 'plant', 'dispatch', 'warehouse', 'accounts', 'cloud', 'blog', 'mis', 'performance']
+// whatsapp: the telesales login for /whatsappbot (inbox, templates, broadcasts, bot) and nothing else (Dec 2026).
+export const ROLES = ['owner', 'admin', 'it', 'sales', 'inventory', 'plant', 'dispatch', 'warehouse', 'accounts', 'cloud', 'blog', 'mis', 'performance', 'whatsapp']
 // The website's working roles: the Cloud Centre login sees none of the orders, stock or money.
-const STAFF = ROLES.filter((r) => r !== 'cloud' && r !== 'blog' && r !== 'mis' && r !== 'performance')
+const STAFF = ROLES.filter((r) => r !== 'cloud' && r !== 'blog' && r !== 'mis' && r !== 'performance' && r !== 'whatsapp')
 const ALL = STAFF
 // Everyone except warehouse: these views carry prices and revenue, which the
 // warehouse team does not need to pack an order.
@@ -80,7 +81,7 @@ const PERMISSIONS = {
   // The register of every Order ID / Shipment ID issued, with Razorpay refs.
   'ids.view': ['owner', 'admin', 'it', 'accounts'],
   // /whatsapp: the WhatsApp dashboard (templates, messages, settings; Cloud API, Nov 2026).
-  'whatsapp.manage': ['owner', 'admin', 'it'],
+  'whatsapp.manage': ['owner', 'admin', 'it', 'whatsapp'],
   // /admin website analytics (visitors, pages, clicks, heatmaps), in Cloud SQL since Nov 2026 (web-analytics.js).
   'web.analytics': ['owner', 'admin', 'it'],
 }
