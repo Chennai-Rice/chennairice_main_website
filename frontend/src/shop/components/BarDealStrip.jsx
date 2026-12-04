@@ -60,12 +60,12 @@ export default function BarDealStrip({ item, done = 0, onAdd, onDone }) {
           <p className="bds-text bds-won">
             <span className="bds-tick" aria-hidden="true">✓</span>
             <strong>{formatRupees(done)} saved</strong>
-            {item.freeDelivery && <span className="bds-sub"> · Free delivery in TN</span>}
+            {item.freeDelivery && <span className="bds-sub"> · Free delivery</span>}
           </p>
         ) : (
           <p className="bds-text">
             Add {short === 1 ? "1 more bag" : `${short} more bags`} · <strong>save {formatRupees(deal.save)}</strong>
-            {item.freeDelivery && <span className="bds-sub"> · Free delivery in TN</span>}
+            {item.freeDelivery && <span className="bds-sub"> · Free delivery</span>}
           </p>
         )}
         {!done && (

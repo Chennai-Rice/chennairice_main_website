@@ -12,14 +12,15 @@ import { isCheckoutEnabled } from "../../config.js";
 // Which note appears under the button depends on whether payments are live —
 // promising "you'll pay securely on the next step" while /checkout shows Coming
 // Soon would read as a broken site rather than an unfinished one.
-const FREE_DELIVERY_NOTE = "Delivery is free in Tamil Nadu. Other states pay the courier charge, added at checkout from your PIN code. You'll pay securely on the next step.";
+const FREE_DELIVERY_NOTE = "Free delivery on this offer. The delivery for your PIN code is confirmed at checkout. You'll pay securely on the next step.";
 const CHECKOUT_NOTE ="The delivery charge is added at checkout from your PIN code. You'll pay securely on the next step.";
 const COMING_SOON_NOTE = "Online payment is opening shortly — tap through to see where we are.";
 
 export default function CartPage() {
   const { items, count } = useCart();
   const { subtotal, shipping, total, error } = useCartQuote();
-  // Every pack in the cart has free delivery in Tamil Nadu (Kitchidi Ponni 5 kg offer): "Free in TN" before any PIN code.
+  // Every pack in the cart has the offer's free delivery (Tamil Nadu only, but the labels don't say so: owner, 4 Dec
+  // 2026): "Free" before any PIN code; the quote shows the real charge once there is one.
   const allFree = items.length > 0 && items.every((i) => i.freeDelivery);
 
   usePageMeta("Shopping Cart | Chennai Rice", "Review your selected Chennai Rice products and continue to checkout when you are ready.", { noindex: true });
@@ -79,7 +80,7 @@ export default function CartPage() {
                 </div>
                 <div className="summary-row summary-row--muted">
                   <dt>Delivery charge</dt>
-                  <dd>{shipping === 0 || (shipping == null && allFree) ? (shipping === 0 ? "Free" : "Free in TN") : shipping == null ? "At checkout" : formatRupees(shipping)}</dd>
+                  <dd>{shipping === 0 || (shipping == null && allFree) ? "Free" : shipping == null ? "At checkout" : formatRupees(shipping)}</dd>
                 </div>
                 <div className="summary-row summary-row--total">
                   <dt>Total {shipping == null && <span className="summary-sub">(before delivery)</span>}</dt>
