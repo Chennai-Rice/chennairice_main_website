@@ -1631,8 +1631,11 @@ ol.pdp-journey-track { list-style: none; margin: 0; padding: 0; }
     scroll-snap-align: center;
     scroll-snap-stop: always;
   }
+  /* Inside the swipe area the browser drew the pack's drop shadow as a pale box (owner, 4 Dec 2026): no shadow here. */
+  .pdp-gallery.has-many .pdp-gallery-main img:not(.pdp-peek-mascot) { filter: none; }
   .pdp-gallery.has-many .pdp-gallery-thumbs { display: none; }
-  .pdp-gallery.has-many .pdp-gallery-dots { display: flex; }
+  /* Above the swipe area's bottom room (it overlaps the dots), so a tap on a dot lands. */
+  .pdp-gallery.has-many .pdp-gallery-dots { display: flex; position: relative; z-index: 2; }
   .pdp-info > * { order: 5; }
   .pdp-info > .pdp-title { order: 1; margin-top: 0; }
   .pdp-info > .pdp-price-hero { order: 2; }
