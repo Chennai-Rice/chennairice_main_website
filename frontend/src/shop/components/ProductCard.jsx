@@ -8,6 +8,8 @@ import { showCardPrices } from "../../config.js";
 import { PRODUCT_SEO, productPath } from "../../seo.js";
 import { trackGoogleEcommerce, gaItem } from "../../services/googleAnalytics.js";
 import "./productcard-contest.css";
+import "./productcard-offer.css";
+import { CARD_OFFER, bundleTotal } from "../data/offers.js";
 
 // The pack that carries the Super Slogan Contest coupon gets its own card
 // treatment: a contest ribbon, a gold frame and a glow behind the pack.
@@ -21,7 +23,9 @@ export default function ProductCard({ product }) {
   // pack, not one particular size of it. That also keeps the card, the
   // product page and the header count showing the same thing.
   const saved = wishlist.has(product.id);
-  const contest = product.id === CONTEST_ID;
+  const offerCard = CARD_OFFER.show && product.id === CARD_OFFER.productId;
+  // The offer card carries its own ribbon in place of the contest one.
+  const contest = product.id === CONTEST_ID && !offerCard;
 
   const sizes = product.packSizes || [{ kg: 10, price: product.price }];
   // Open on the 10 kg pack when it can be bought, else the first size that
@@ -34,6 +38,7 @@ export default function ProductCard({ product }) {
   // undefined (Supabase / bundled packs) means "assume available".
   const soldOut = selected.inStock === false;
   const allSoldOut = product.inStock === false;
+  const offer = offerCard && selected.kg === CARD_OFFER.kg && !soldOut;
 
   // The cart line item needs a unique id per size and the size's own price,
   // so switching pack size never overwrites a different size already in cart.
@@ -57,7 +62,7 @@ export default function ProductCard({ product }) {
   );
 
   return (
-    <article className={`card card--${product.variant}${contest ? " card--contest" : ""}`}>
+    <article className={`card card--${product.variant}${contest ? " card--contest" : ""}${offerCard ? " card--offer" : ""}`}>
       {contest && (
         <Link className="card-contest-ribbon" to="/contest" tabIndex={-1}>
           <span className="card-contest-orn" aria-hidden="true">&#10022;</span>
@@ -69,7 +74,9 @@ export default function ProductCard({ product }) {
         </Link>
       )}
       <figure className="card-media">
-        {product.flag && <span className="premium-flag">{product.flag}</span>}
+        {offerCard ? (
+          <span className="offer-ribbon"><span aria-hidden="true">&#9733;</span>{CARD_OFFER.ribbon}</span>
+        ) : product.flag && <span className="premium-flag">{product.flag}</span>}
         {allSoldOut && <span className="stock-flag">Out of stock</span>}
 
         {/* Pinned opposite the premium flag so the two never collide. The
@@ -115,9 +122,30 @@ export default function ProductCard({ product }) {
         </Link>
       </figure>
       <div className="card-body">
-        <p className="card-tag">{product.tag}</p>
-        <h3 className="card-title">{PRODUCT_SEO[product.id]?.name || product.name}</h3>
-        <p className="card-desc">{PRODUCT_SEO[product.id]?.line || product.description}</p>
+        <p className="card-tag">{offerCard ? CARD_OFFER.tag : product.tag}</p>
+        <h3 className="card-title">{offerCard ? CARD_OFFER.title : PRODUCT_SEO[product.id]?.name || product.name}</h3>
+        <p className="card-desc">{offerCard ? CARD_OFFER.line : PRODUCT_SEO[product.id]?.line || product.description}</p>
+
+        {offer && (
+          <>
+            <p className="offer-price">
+              <span className="offer-price-now">{formatRupees(CARD_OFFER.price)}</span>
+              <s aria-label={`Was ${formatRupees(CARD_OFFER.was)}`}>{formatRupees(CARD_OFFER.was)}</s>
+              <span className="offer-delivery">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M3 6h11v10H3zM14 9h4l3 3v4h-7z" />
+                  <circle cx="7" cy="17" r="1.8" />
+                  <circle cx="17" cy="17" r="1.8" />
+                </svg>
+                Delivery Included
+              </span>
+            </p>
+            <p className="offer-bundle">
+              <span><span aria-hidden="true">&#127873; </span>Buy {CARD_OFFER.bundleQty} Bags &amp; Get <strong>Extra {CARD_OFFER.bundlePercent}% OFF</strong></span>
+              <small>{CARD_OFFER.bundleQty} bags: <s>{formatRupees(CARD_OFFER.price * CARD_OFFER.bundleQty)}</s> {formatRupees(bundleTotal())}</small>
+            </p>
+          </>
+        )}
 
         <div className="pack-size-group" role="group" aria-label={`Pack size for ${product.name}`}>
           {sizes.map((size) => (
@@ -138,7 +166,7 @@ export default function ProductCard({ product }) {
             above still say what exists, and the price and the cart give way to
             a route to the sales team. */}
         <div className={`card-foot${showCardPrices ? "" : " card-foot--enquiry"}`}>
-          {showCardPrices && soldOut && selected.price == null ? (
+          {offer ? null : showCardPrices && soldOut && selected.price == null ? (
             <p className="price-enquiry">
               <span className="price-enquiry-label price-soldout">{product.offline ? "Price unavailable" : "Out of stock"}</span>
               <span className="price-unit">{selected.kg} kg pack</span>
