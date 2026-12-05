@@ -116,3 +116,32 @@ test('Google Ads: a refused token is reported, not a crash', async () => {
     server.close()
   }
 })
+
+test('Google Ads: a short tag finds its campaign by its words; Merchant Center free listings on their own row', () => {
+  const google = { campaigns: [
+    { id: '24600780145', name: "CRI | PMax | Kitchidi Ponni | Sales | 4 Dec'26", status: 'ENABLED', channelType: 'PERFORMANCE_MAX', spendInr: 1647.31, impressions: 20059, clicks: 227 },
+    { id: '24561135585', name: 'Sales| Shopping | Google merchant', status: 'PAUSED', channelType: 'SHOPPING', spendInr: 3.39, impressions: 13, clicks: 1 },
+  ] }
+  const site = {
+    visits: [
+      { source: 'google_ads', campaign: 'cri kitchidi ponni pmax dec26', n: 225 },
+      { source: 'google_ads', campaign: '24561135585', n: 1 }, // gad_campaignid on the link
+      { source: 'google_shopping', campaign: 'Merchant Center', n: 245 },
+      { source: 'google_ads', campaign: '', n: 9 },
+      { source: 'google_ads', campaign: 'kitchidi', n: 3 }, // one word: too loose, stays untagged
+    ],
+    leads: [],
+    orders: [
+      { source: 'google_ads', campaign: 'cri kitchidi ponni pmax dec26', n: 1, paise: '59900' },
+      { source: 'google_shopping', campaign: 'Merchant Center', n: 5, paise: '460900' },
+    ],
+  }
+  const r = buildGoogleReport(google, site)
+  const pmax = r.campaigns.find((c) => c.id === '24600780145')
+  assert.deepEqual(pmax.site, { visits: 225, leads: 0, orders: 1, revenue: 599 })
+  assert.equal(r.campaigns.find((c) => c.id === '24561135585').site.visits, 1)
+  assert.deepEqual(r.free.site, { visits: 245, leads: 0, orders: 5, revenue: 4609 })
+  assert.equal(r.untagged.site.visits, 12)
+  // Totals and ROAS: paid ads only.
+  assert.deepEqual([r.totals.visits, r.totals.orders, r.totals.revenue], [238, 1, 599])
+})
