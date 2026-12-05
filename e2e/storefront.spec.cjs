@@ -509,18 +509,18 @@ test('Accounts refunds: approve or not approve a refund request, raise a new one
 })
 
 // MIS → Nearby parties (owner, 5 Dec 2026): a PIN code or area gives the nearest parties with the distance.
-test('MIS dashboard: Nearby parties searches a PIN code and lists parties nearest first', async ({ page, tracking }, info) => {
+test('MIS dashboard: Nearby parties searches a PIN code and lists every party nearest first', async ({ page, tracking }, info) => {
   void tracking
   // The real search code (nearby.js, no database) on made-up parties, so the screen gets what the API would send. It runs
   // in its own Node process: Playwright's loader stalls on the large PIN location file.
   const path = require('path')
   const nearbyUrl = require('url').pathToFileURL(path.join(__dirname, '..', 'backend', 'lib', 'sales', 'nearby.js')).href
-  const search = (q, km) => JSON.parse(require('child_process').execFileSync(process.execPath, ['--input-type=module', '-e', `
+  const search = (q) => JSON.parse(require('child_process').execFileSync(process.execPath, ['--input-type=module', '-e', `
     const { parseParties, nearbyParties } = await import(${JSON.stringify(nearbyUrl)})
     const rows = [['Koyambedu', '600107'], ['Anna Nagar', '600040'], ['Vadapalani', '600026'], ['Tambaram', '600045'], ['Salem', '636001']]
       .map(([area, pin], i) => [String(i + 1), 'Sample Traders ' + (i + 1) + ', ' + area, 'Rajan', (i + 10) + ', Main Bazaar, ' + area + ' - ' + pin, 'Sample', '9000020000' .slice(0, 9) + i, ''])
     const { parties } = parseParties([['Sl No.', 'Particulars', 'Salesman', 'Address', 'Contact Person', 'Contact Number-1', 'Contact Number-2'], ...rows])
-    process.stdout.write(JSON.stringify(nearbyParties(parties, { q: ${JSON.stringify(q)}, radius: ${Number(km)} })))`], { encoding: 'utf8' }))
+    process.stdout.write(JSON.stringify(nearbyParties(parties, { q: ${JSON.stringify(q)} })))`], { encoding: 'utf8' }))
   const parties = { length: 5 }
   const data = {
     fetchedAt: new Date().toISOString(), kind: 'calls', sheetTitle: 'Sample', rows: [], brands: ['CRI'], mapping: {}, headers: ['Date'], missing: [],
@@ -534,7 +534,7 @@ test('MIS dashboard: Nearby parties searches a PIN code and lists parties neares
   await page.route('**/api/admin/mis/nearby**', (r) => {
     const u = new URL(r.request().url())
     asked = Object.fromEntries(u.searchParams)
-    return r.fulfill({ json: { ...search(asked.pin || asked.q, asked.km), info: data.partiesInfo } })
+    return r.fulfill({ json: { ...search(asked.pin || asked.q), info: data.partiesInfo } })
   })
   const appHtml = require('fs').readFileSync(path.join(__dirname, '..', 'dist', 'app.html'), 'utf8')
   await page.route('**/admin', (r) => r.fulfill({ contentType: 'text/html', body: appHtml }))
@@ -545,16 +545,14 @@ test('MIS dashboard: Nearby parties searches a PIN code and lists parties neares
   await expect(page.getByRole('heading', { name: 'Nearby parties', level: 1 })).toBeVisible({ timeout: 15000 })
   await page.getByLabel('PIN code or area').fill('600107')
   await page.getByRole('button', { name: 'Search', exact: true }).click()
-  await expect(page.getByRole('heading', { name: /within 10 km of 600107/ })).toBeVisible()
-  expect(asked).toMatchObject({ q: '600107', km: '10' })
+  await expect(page.getByRole('heading', { name: /Nearest parties to 600107/ })).toBeVisible()
+  expect(asked).toMatchObject({ q: '600107', limit: '50' })
+  await expect(page.getByLabel('Within')).toHaveCount(0) // no distance filter (owner)
   const rows = page.locator('.mis-table tbody tr')
+  await expect(rows).toHaveCount(5) // every party, however far
   await expect(rows.first()).toContainText('Sample Traders 1, Koyambedu')
   await expect(rows.first()).toContainText('< 1 km')
-  await expect(rows).toHaveCount(3) // Koyambedu, Anna Nagar, Vadapalani; Tambaram is further than 10 km
-  // a wider range searches again for the same place
-  await page.getByLabel('Within').selectOption('25')
-  await expect(page.getByRole('heading', { name: /within 25 km of 600107/ })).toBeVisible()
-  await expect(rows).toHaveCount(4)
+  await expect(rows.last()).toContainText('Sample Traders 5, Salem')
   const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
   expect(wide, info.project.name).toBeLessThanOrEqual(1)
 })
