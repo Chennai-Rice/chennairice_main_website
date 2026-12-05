@@ -53,7 +53,8 @@ const EDITABLE_SETTINGS = [
 ]
 
 export async function getSettingsAdmin() {
-  const { rows } = await query('select key, value, updated_at from company_settings order by key')
+  // The uploaded party master (party-master.js) is large and edited on its own screen, so it is not listed here.
+  const { rows } = await query("select key, value, updated_at from company_settings where key <> 'mis_party_master' order by key")
   return rows
 }
 

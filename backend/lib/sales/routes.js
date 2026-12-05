@@ -77,6 +77,7 @@ import { contestReport } from './contest.js'
 import { loginWriter } from './writer-login.js'
 import { misData } from './mis.js'
 import { nearbyParties } from './nearby.js'
+import { loadPartyMaster, savePartyMaster } from './party-master.js'
 import { publishedPosts, publishedPost, allPosts, openPost, savePost as saveBlogPost, deletePost as deleteBlogPost, saveImage, readImage, MAX_IMAGE_BYTES } from './blog.js'
 import { syncSettlements, importSettlementFile } from './settlements.js'
 import { accountsSummary, invoiceRegister, invoiceRegisterCsv, paymentsList, refundsList, period } from './accounts.js'
@@ -572,14 +573,22 @@ export function createSalesRouter({ verifyIdToken } = {}) {
     const { parties: _parties, ...data } = await misData({ refresh: req.query.refresh === '1' })
     res.json(data)
   }))
-  // MIS → Nearby parties (nearby.js): the parties of the sheet's PARTIES tab nearest to a PIN code or area.
+  // MIS → Nearby parties (nearby.js): the parties nearest a PIN code or area. The party list is the one uploaded on the
+  // Nearby parties screen (party-master.js, kept in the database); without one, the MIS sheet's party tab.
   admin.get('/mis/nearby', perm('mis.view'), rateLimit({ windowMs: 60000, max: 60 }), wrap(async (req, res) => {
     res.set('Cache-Control', 'no-store')
-    const data = await misData()
+    const uploaded = await loadPartyMaster()
+    const data = uploaded ? null : await misData()
+    const parties = uploaded ? uploaded.parties : data.parties || []
     res.json({
-      ...nearbyParties(data.parties || [], { q: String(req.query.q || '').slice(0, 80), pin: String(req.query.pin || '').replace(/\D/g, '').slice(0, 6), limit: req.query.limit }),
-      info: data.partiesInfo || null,
+      ...nearbyParties(parties, { q: String(req.query.q || '').slice(0, 80), pin: String(req.query.pin || '').replace(/D/g, '').slice(0, 6), limit: req.query.limit }),
+      info: uploaded ? uploaded.info : data.partiesInfo || null,
     })
+  }))
+  // Upload the party master CSV (Tally export) for Nearby parties; it replaces the previous list.
+  // The file is sent as text/csv (not JSON: the app's JSON limit is 200 kB), its name in ?filename=.
+  admin.post('/mis/parties', perm('mis.view'), rateLimit({ windowMs: 60000, max: 10 }), express.text({ type: ['text/csv', 'text/plain'], limit: '4mb' }), wrap(async (req, res) => {
+    res.json(await savePartyMaster(req.staff, { csv: typeof req.body === 'string' ? req.body : '', filename: String(req.query.filename || '') }))
   }))
   // /admin → Journal and /journal: write, publish and delete posts; upload a picture (blog.js).
   admin.get('/blog/posts', perm('blog.manage'), wrap(async (_req, res) => {
