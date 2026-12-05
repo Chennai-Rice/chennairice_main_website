@@ -1,10 +1,10 @@
-import { useState } from 'react'
-import { staffJson } from '../../services/staffAuth.js'
+import { useRef, useState } from 'react'
+import { staffFetch, staffJson } from '../../services/staffAuth.js'
 import { downloadCsv } from './aggregate.js'
 
 /**
- * MIS → Nearby parties (5 Dec 2026): type a PIN code or an area and see the parties of the party master (the sheet's
- * party tab: Particulars, Salesman, Address, Contact) nearest to it, closest first, with the distance in km. No distance
+ * MIS → Nearby parties (5 Dec 2026): type a PIN code or an area and see the parties of the party master (Particulars,
+ * Salesman, Address, Contact: the Tally CSV uploaded here and kept in the database, else the MIS sheet's party tab) nearest to it, closest first, with the distance in km. No distance
  * filter (owner): the nearest 50, and more on request.
  * The search runs on the server (backend/lib/sales/nearby.js): distances are straight-line km between PIN code centres.
  */
@@ -18,6 +18,8 @@ export default function NearbyView() {
   const [res, setRes] = useState(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [upload, setUpload] = useState({ busy: false, msg: '', err: '' })
+  const fileRef = useRef(null)
 
   const search = async ({ text = q, pin = '', limit = STEP } = {}) => {
     if (!text.trim() && !pin) return
@@ -31,6 +33,22 @@ export default function NearbyView() {
       setError(err.message || 'Could not search.')
     } finally {
       setBusy(false)
+    }
+  }
+  // The party master CSV (Tally export) goes to the server as it is; it replaces the list kept in the database.
+  const uploadFile = async (file) => {
+    if (!file) return
+    setUpload({ busy: true, msg: '', err: '' })
+    try {
+      const text = await file.text()
+      const res2 = await staffFetch('/api/admin/mis/parties?filename=' + encodeURIComponent(file.name), { method: 'POST', body: text, headers: { 'Content-Type': 'text/csv' } })
+      const out = await res2.json()
+      setUpload({ busy: false, err: '', msg: `Saved: ${num(out.count)} parties (${num(out.placed)} with a location).` })
+      if (q.trim()) search({ text: q, pin: res?.place?.pin || '' })
+    } catch (err) {
+      setUpload({ busy: false, msg: '', err: err.message || 'Could not upload the file.' })
+    } finally {
+      if (fileRef.current) fileRef.current.value = ''
     }
   }
   const exportList = () => downloadCsv(
@@ -54,14 +72,26 @@ export default function NearbyView() {
           </button>
         </form>
         <p className="mis-nearby-note">Distances are straight-line km between PIN code centres (not road distance). Parties with no PIN in their address are placed by the area or town written in it and marked ≈.</p>
+        <div className="mis-nearby-upload">
+          <input ref={fileRef} type="file" accept=".csv,text/csv" hidden onChange={(e) => uploadFile(e.target.files?.[0])} />
+          <button type="button" className="mis-btn" disabled={upload.busy} onClick={() => fileRef.current?.click()}>
+            {upload.busy ? 'Uploading…' : 'Upload party list (CSV)'}
+          </button>
+          <span className="mis-nearby-note">
+            {upload.msg || (info?.source === 'upload'
+              ? `Party list: ${num(info.count)} parties, uploaded ${info.uploadedAt ? new Date(info.uploadedAt).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric' }) : ''}${info.uploadedBy ? ' by ' + info.uploadedBy : ''}`
+              : 'The party master exported from Tally (Sl No., Particulars, Salesman, Address, Contact…). A new upload replaces the list.')}
+          </span>
+        </div>
+        {upload.err && <p className="mis-warn" role="alert">{upload.err}</p>}
       </section>
 
       {error && <div className="mis-alert" role="alert"><p>{error}</p></div>}
 
       {info && !info.found && (
         <p className="mis-warn">
-          {info.error || 'The party list is not in the MIS sheet yet.'} Add a tab named <strong>PARTIES</strong> to the MIS sheet and paste the party master into it
-          (columns Sl No., Particulars, Salesman, Address, Contact Person, Contact Number-1, Contact Number-2), then press Refresh now.
+          {info.error ? info.error + ' ' : 'No party list yet. '}Press <strong>Upload party list (CSV)</strong> above and choose the party master exported
+          from Tally (columns Sl No., Particulars, Salesman, Address, Contact Person, Contact Number-1, Contact Number-2), then search again.
         </p>
       )}
 
