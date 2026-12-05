@@ -76,15 +76,15 @@ export function daysUpToToday(from, now = Date.now()) {
 /** The website's own records from Google Ads for a period. */
 async function siteRecords(from, to, query) {
   const [visits, leads, orders] = await Promise.all([
-    query(`select campaign, sum(visits)::int as n from traffic_visits
-            where day between $1::date and $2::date and source in ('google_ads', 'google_shopping') group by 1`, [from, to]),
-    query(`select coalesce(campaign, '') as campaign, count(*)::int as n from contest_leads
-            where source in ('google_ads', 'google_shopping') and (created_at at time zone 'Asia/Kolkata')::date between $1::date and $2::date group by 1`, [from, to]),
-    query(`select coalesce(o.traffic_campaign, '') as campaign, count(*)::int as n, coalesce(sum(o.total_paise), 0)::bigint as paise
+    query(`select source, campaign, sum(visits)::int as n from traffic_visits
+            where day between $1::date and $2::date and source in ('google_ads', 'google_shopping') group by 1, 2`, [from, to]),
+    query(`select source, coalesce(campaign, '') as campaign, count(*)::int as n from contest_leads
+            where source in ('google_ads', 'google_shopping') and (created_at at time zone 'Asia/Kolkata')::date between $1::date and $2::date group by 1, 2`, [from, to]),
+    query(`select o.traffic_source as source, coalesce(o.traffic_campaign, '') as campaign, count(*)::int as n, coalesce(sum(o.total_paise), 0)::bigint as paise
              from orders o
             where o.traffic_source in ('google_ads', 'google_shopping') and o.placed_at is not null and o.payment_status in ('paid', 'partially_refunded')
               and o.status not in ('cancelled', 'returned') and (o.placed_at at time zone 'Asia/Kolkata')::date between $1::date and $2::date
-            group by 1`, [from, to]),
+            group by 1, 2`, [from, to]),
   ])
   return { visits: visits.rows, leads: leads.rows, orders: orders.rows }
 }
@@ -110,10 +110,31 @@ export function buildGoogleReport(google, site) {
     })
   const byKey = new Map()
   for (const c of campaigns) { byKey.set(norm(c.id), c); byKey.set(norm(c.name), c) }
+  // The link's tag is often a short form of the campaign's name (owner, 5 Dec 2026): "cri kitchidi ponni pmax
+  // dec26" for "CRI | PMax | Kitchidi Ponni | Sales | 4 Dec'26". Every word of the tag in the name, and only one
+  // campaign like that, is a match.
+  const words = (s) => String(s || '').toLowerCase().replace(/['’]/g, '').split(/[^a-z0-9]+/).filter(Boolean)
+  const named = campaigns.map((c) => ({ c, w: new Set(words(c.name)) }))
+  const find = (tag) => {
+    const hit = byKey.get(norm(tag))
+    if (hit) return hit
+    const w = words(tag)
+    if (w.length < 2) return null
+    const m = named.filter((x) => w.every((t) => x.w.has(t)))
+    return m.length === 1 ? m[0].c : null
+  }
   // Google Ads traffic whose link did not name a campaign (or named one not in the account).
   const untagged = { id: '', name: 'Google Ads — campaign not in the link', untagged: true, site: { visits: 0, leads: 0, orders: 0, revenue: 0 } }
+  // Merchant Center free listings (Shopping tab, product results): Google sends these visits without an ad, so
+  // no campaign paid for them (attribution.js: srsltid with no ad click → 'Merchant Center').
+  const free = { id: '', name: 'Merchant Center — free listings (no ad spend)', untagged: true, free: true, site: { visits: 0, leads: 0, orders: 0, revenue: 0 } }
+  const bucket = (r) => {
+    const hit = find(r.campaign)
+    if (hit) return hit
+    return r.source === 'google_shopping' && (!r.campaign || r.campaign === 'Merchant Center') ? free : untagged
+  }
   const add = (rows, key, value = (r) => r.n) => {
-    for (const r of rows) (byKey.get(norm(r.campaign)) || untagged).site[key] += value(r)
+    for (const r of rows) bucket(r).site[key] += value(r)
   }
   add(site.visits, 'visits')
   add(site.leads, 'leads')
@@ -125,6 +146,7 @@ export function buildGoogleReport(google, site) {
     c.roas = c.spend ? round2(c.site.revenue / c.spend) : null
   }
   untagged.site.revenue = round2(untagged.site.revenue)
+  free.site.revenue = round2(free.site.revenue)
   campaigns.sort((a, b) => b.spend - a.spend || Number(b.active) - Number(a.active))
   const sum = (k) => round2(campaigns.reduce((t, c) => t + c[k], 0))
   const siteSum = (k) => round2([...campaigns, untagged].reduce((t, c) => t + c.site[k], 0))
@@ -136,7 +158,9 @@ export function buildGoogleReport(google, site) {
   totals.costPerOrder = totals.orders ? round2(totals.spend / totals.orders) : null
   totals.roas = totals.spend ? round2(totals.revenue / totals.spend) : null
   const hasUntagged = untagged.site.visits || untagged.site.leads || untagged.site.orders
-  return { campaigns, untagged: hasUntagged ? untagged : null, totals }
+  const hasFree = free.site.visits || free.site.leads || free.site.orders
+  // Totals, cost per order and ROAS are for the paid ads only; the free listings are shown on their own row.
+  return { campaigns, untagged: hasUntagged ? untagged : null, free: hasFree ? free : null, totals }
 }
 
 /** The panel's data for { from, to } (India dates). `refresh` skips the 5-minute cache. */

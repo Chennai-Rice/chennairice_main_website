@@ -589,7 +589,7 @@ export function GoogleAdsPanel({ period }) {
             <Tile label="Orders" value={count(d.totals.orders)} note={d.totals.costPerOrder == null ? 'No orders from Google Ads yet' : `${money2(d.totals.costPerOrder)} per order`} icon="orders" />
             <Tile label="ROAS" value={d.totals.roas == null ? '—' : `${d.totals.roas}×`} note={`${inr(d.totals.revenue)} revenue ÷ spend`} icon="reports" />
           </section>
-          <Table cols={cols} rows={d.untagged ? [...d.campaigns, d.untagged] : d.campaigns} rowClass={(r) => (r.untagged ? 'an-meta-ad' : 'an-meta-campaign')}
+          <Table cols={cols} rows={[...d.campaigns, ...(d.untagged ? [d.untagged] : []), ...(d.free ? [d.free] : [])]} rowClass={(r) => (r.untagged ? 'an-meta-ad' : 'an-meta-campaign')}
             empty="No Google Ads campaigns ran in this period." />
           <p className="wh-muted wh-small an-meta-foot">
             {d.account ? `Account ${String(d.account).replace(/(\d{3})(\d{3})(\d{4})/, '$1-$2-$3')} · ` : ''}Updated {new Date(d.fetchedAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}.
@@ -874,7 +874,7 @@ export function GoogleAdsPanelFriendly({ period }) {
             <DetailToggle full={full} setFull={setFull} />
             <Glossary which="google" />
           </div>
-          <Table cols={cols} rows={d.untagged ? [...d.campaigns, d.untagged] : d.campaigns} rowClass={(r) => (r.untagged ? 'an-meta-ad' : 'an-meta-campaign')}
+          <Table cols={cols} rows={[...d.campaigns, ...(d.untagged ? [d.untagged] : []), ...(d.free ? [d.free] : [])]} rowClass={(r) => (r.untagged ? 'an-meta-ad' : 'an-meta-campaign')}
             empty="No Google Ads campaigns ran in this period." />
           <p className="wh-muted wh-small an-meta-foot">
             {d.account ? `Account ${String(d.account).replace(/(\d{3})(\d{3})(\d{4})/, '$1-$2-$3')} · ` : ''}Updated {new Date(d.fetchedAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}.
