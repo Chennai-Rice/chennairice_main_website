@@ -1609,6 +1609,10 @@ ol.pdp-journey-track { list-style: none; margin: 0; padding: 0; }
     margin: 0 auto;
   }
   .pdp-gallery-main img { max-width: 88%; max-height: 92%; }
+  /* Phones (owner, 5 Dec 2026): the pack in the centre of the screen on every product. The base rule's margin: 0
+     was winning over margin: 0 auto above, leaving the pack at the left, so the slide itself centres it. */
+  .pdp-gallery .pdp-gallery-slide.is-active { display: flex; justify-content: center; }
+  .pdp-gallery .pdp-gallery-main { margin-left: auto; margin-right: auto; }
   /* Several photos (4 Dec 2026): swipe sideways, dots underneath, no thumbnails. Each slide is the full
      width; the photo inside keeps its usual size, so the buy block still starts on the first screen. */
   .pdp-gallery.has-many { display: block; }
