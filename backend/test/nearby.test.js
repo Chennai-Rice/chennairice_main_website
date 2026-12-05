@@ -1,0 +1,86 @@
+// MIS → Nearby parties (owner, 5 Dec 2026): parties from the PARTIES tab, placed by PIN (or area), nearest first.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { km, pinOf, areaIn, parseParties, resolvePlace, nearbyParties, pinPoint } from '../lib/sales/nearby.js'
+
+// The party master as it comes out of the accounts software: title rows first, then the header.
+const SHEET = [
+  ['CHENNAI RICE INDUSTRIES INDIA (P) LTD.,'],
+  ['Party list'],
+  ['Sl No.', 'Particulars', 'Salesman', 'Address', 'Contact Person', 'Contact Number-1', 'Contact Number-2'],
+  ['1', 'Test Traders, Koyambedu', 'Rajan', 'No. 11, Food Grain Market, Koyambedu, Chennai- 600107', 'Ravi', '#N/A', '+91-98400 00001'],
+  ['2', 'Test Stores, Anna Nagar', 'Rajan', '5, 2nd Avenue, Anna Nagar, Chennai 600 040', '', '9840000002', ''],
+  ['3', 'Test Agency, Tirupur', 'Murugantham', '64a, Trichy Road, Palladam, Tiruppur', '', '9840000003', ''],
+  ['4', 'Test Mart, Salem', '#N/A', '17, Main Bazaar, Salem - 636001', '', '9840000004/9840000005', ''],
+  ['5', 'Nowhere Co', 'Rajan', 'Shop 4', '', '', ''],
+]
+
+test('km: straight-line distance (Chennai Central to Salem ≈ 280 km)', () => {
+  const d = km([13.0827, 80.2707], [11.6643, 78.146])
+  assert.ok(d > 270 && d < 290, String(d))
+  assert.equal(km([12, 80], [12, 80]), 0)
+})
+
+test('pinOf: the last Tamil Nadu PIN in an address; "600 040" counts; unknown PINs are ignored', () => {
+  assert.equal(pinOf('Koyambedu, Chennai- 600107'), '600107')
+  assert.equal(pinOf('Anna Nagar, Chennai 600 040'), '600040')
+  assert.equal(pinOf('Door 600001, Salem 636001'), '636001')
+  assert.equal(pinOf('Bengaluru 560001'), '')
+  assert.equal(pinOf('Ph 9443331687'), '')
+})
+
+test('areaIn: the town written in an address; spelling and district decide between places of the same name', () => {
+  assert.equal(areaIn('64a, Trichy Road, Palladam, Tiruppur')?.name, 'Palladam')
+  // "Tiruppur" alone is the town (Tirupur H.O), not the village of that name in Pudukkottai
+  assert.equal(areaIn('Postal Colony College Road, Tiruppur')?.pin, '641601')
+  // a road named after a town does not place the shop there
+  assert.notEqual(pinPoint(areaIn('Salem Main Road, Gudiyattam, Vellore')?.pin)?.district, 'Salem')
+  assert.equal(areaIn('Shop 4'), null)
+})
+
+test('parseParties: finds the header below title rows, cleans phones and #N/A, places by PIN or area', () => {
+  const { parties, found } = parseParties(SHEET)
+  assert.equal(found, true)
+  assert.equal(parties.length, 5)
+  const [a, b, c, d, e] = parties
+  assert.equal(a.pin, '600107')
+  assert.equal(a.phone, '9840000001')
+  assert.equal(a.approx, false)
+  assert.equal(b.pin, '600040')
+  assert.equal(c.pin, '')
+  assert.equal(c.area, 'Palladam')
+  assert.equal(c.approx, true)
+  assert.equal(d.salesman, '')
+  assert.equal(d.phone, '9840000004, 9840000005')
+  assert.equal(e.placed, false)
+  assert.equal(parseParties([['Name', 'Phone']]).found, false)
+})
+
+test('resolvePlace: a PIN, or an area name (exact first, then starts-with)', () => {
+  const [p] = resolvePlace('600040')
+  assert.equal(p.pin, '600040')
+  assert.match(p.label, /Anna Nagar/)
+  assert.equal(resolvePlace('600 040')[0].pin, '600040')
+  assert.equal(resolvePlace('560001').length, 0)
+  const anna = resolvePlace('anna nagar')
+  assert.equal(anna[0].pin, '600040')
+  assert.equal(resolvePlace('Tiruppur')[0].pin, '641601')
+  assert.equal(resolvePlace('ab').length, 0)
+})
+
+test('nearbyParties: within the radius, nearest first; another match can be picked by PIN', () => {
+  const { parties } = parseParties(SHEET)
+  const r = nearbyParties(parties, { q: '600107', radius: 10 })
+  assert.equal(r.place.pin, '600107')
+  assert.deepEqual(r.results.map((p) => p.sl), ['1', '2'])
+  assert.equal(r.results[0].km, 0)
+  assert.ok(r.results[1].km > 0 && r.results[1].km < 10)
+  assert.equal(r.unplaced, 1)
+  assert.equal(r.total, 5)
+  const wide = nearbyParties(parties, { q: 'Salem', radius: 500 })
+  assert.equal(wide.results[0].sl, '4')
+  assert.equal(wide.results.length, 4)
+  const picked = nearbyParties(parties, { q: 'anything', pin: '636001', radius: 5 })
+  assert.deepEqual(picked.results.map((p) => p.sl), ['4'])
+  assert.equal(nearbyParties(parties, { q: 'zzzz' }).place, null)
+})
