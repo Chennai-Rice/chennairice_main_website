@@ -581,7 +581,7 @@ export function createSalesRouter({ verifyIdToken } = {}) {
     const data = uploaded ? null : await misData()
     const parties = uploaded ? uploaded.parties : data.parties || []
     res.json({
-      ...nearbyParties(parties, { q: String(req.query.q || '').slice(0, 80), pin: String(req.query.pin || '').replace(/D/g, '').slice(0, 6), limit: req.query.limit }),
+      ...nearbyParties(parties, { q: String(req.query.q || '').slice(0, 80), pin: String(req.query.pin || '').replace(/\D/g, '').slice(0, 6), limit: req.query.limit }),
       info: uploaded ? uploaded.info : data.partiesInfo || null,
     })
   }))
