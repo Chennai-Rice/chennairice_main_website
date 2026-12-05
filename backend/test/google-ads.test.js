@@ -145,3 +145,32 @@ test('Google Ads: a short tag finds its campaign by its words; Merchant Center f
   // Totals and ROAS: paid ads only.
   assert.deepEqual([r.totals.visits, r.totals.orders, r.totals.revenue], [238, 1, 599])
 })
+
+test('Google Ads: each row has Details: visits by day and ad, each order (number, products, page, search words) and sign-up', () => {
+  const google = { campaigns: [{ id: '24600780145', name: "CRI | PMax | Kitchidi Ponni | Sales | 4 Dec'26", status: 'ENABLED', channelType: 'PERFORMANCE_MAX', spendInr: 1851.83, impressions: 21415, clicks: 265 }] }
+  const tag = 'cri kitchidi ponni pmax dec26'
+  const site = {
+    visits: [
+      { source: 'google_ads', campaign: tag, day: '2026-12-04', ad: '', n: 100 },
+      { source: 'google_ads', campaign: tag, day: '2026-12-05', ad: 'video-1', n: 162 },
+      { source: 'google_ads', campaign: '', day: '2026-12-05', ad: '', n: 4 },
+    ],
+    leads: [{ source: 'google_ads', campaign: tag, n: 1, day: '2026-12-05', ad: '', landing: '/products/kitchidi-ponni-rice?gclid=x', verified: true }],
+    orders: [
+      { source: 'google_ads', campaign: tag, n: 1, paise: '59900', number: 'CR-20261205-AB12C', at: '2026-12-05T06:00:00Z', status: 'confirmed',
+        landing: '/products/kitchidi-ponni-rice?gclid=x', term: 'ponni rice 5kg', ad: '', items: 'Kitchidi Ponni Rice 5 kg × 1' },
+      { source: 'google_ads', campaign: '', n: 1, paise: '202800', number: 'CR-20261204-ZZ99Z', at: '2026-12-04T10:00:00Z', status: 'delivered', landing: '/', term: '', ad: '', items: 'A1 Special Ponni Rice 26 kg × 1' },
+    ],
+  }
+  const r = buildGoogleReport(google, site)
+  const d = r.campaigns[0].detail
+  assert.deepEqual(d.days.map((x) => [x.day, x.visits, x.leads, x.orders, x.revenue]), [['2026-12-05', 162, 1, 1, 599], ['2026-12-04', 100, 0, 0, 0]])
+  assert.deepEqual(d.ads, [{ ad: 'video-1', visits: 162 }])
+  assert.deepEqual(d.pages, [{ page: '/products/kitchidi-ponni-rice', leads: 1, orders: 1 }])
+  assert.equal(d.orders.length, 1)
+  assert.deepEqual([d.orders[0].number, d.orders[0].amount, d.orders[0].items, d.orders[0].term], ['CR-20261205-AB12C', 599, 'Kitchidi Ponni Rice 5 kg × 1', 'ponni rice 5kg'])
+  assert.deepEqual(d.leads, [{ day: '2026-12-05', landing: '/products/kitchidi-ponni-rice?gclid=x', ad: '', verified: true }])
+  assert.equal(r.untagged.detail.orders[0].number, 'CR-20261204-ZZ99Z')
+  assert.equal(r.untagged.detail.days.find((x) => x.day === '2026-12-05').visits, 4)
+  assert.equal(JSON.stringify(r).includes('phone'), false)
+})
