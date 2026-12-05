@@ -76,6 +76,7 @@ import { listReports, reportCsv } from './reports.js'
 import { contestReport } from './contest.js'
 import { loginWriter } from './writer-login.js'
 import { misData } from './mis.js'
+import { nearbyParties } from './nearby.js'
 import { publishedPosts, publishedPost, allPosts, openPost, savePost as saveBlogPost, deletePost as deleteBlogPost, saveImage, readImage, MAX_IMAGE_BYTES } from './blog.js'
 import { syncSettlements, importSettlementFile } from './settlements.js'
 import { accountsSummary, invoiceRegister, invoiceRegisterCsv, paymentsList, refundsList, period } from './accounts.js'
@@ -568,7 +569,17 @@ export function createSalesRouter({ verifyIdToken } = {}) {
   // The MIS dashboard (mis.js): the leads of the MIS Google Sheet. ?refresh=1 reads the sheet again now.
   admin.get('/mis/data', perm('mis.view'), rateLimit({ windowMs: 60000, max: 30 }), wrap(async (req, res) => {
     res.set('Cache-Control', 'no-store')
-    res.json(await misData({ refresh: req.query.refresh === '1' }))
+    const { parties: _parties, ...data } = await misData({ refresh: req.query.refresh === '1' })
+    res.json(data)
+  }))
+  // MIS → Nearby parties (nearby.js): the parties of the sheet's PARTIES tab nearest to a PIN code or area.
+  admin.get('/mis/nearby', perm('mis.view'), rateLimit({ windowMs: 60000, max: 60 }), wrap(async (req, res) => {
+    res.set('Cache-Control', 'no-store')
+    const data = await misData()
+    res.json({
+      ...nearbyParties(data.parties || [], { q: String(req.query.q || '').slice(0, 80), pin: String(req.query.pin || '').replace(/\D/g, '').slice(0, 6), radius: req.query.km }),
+      info: data.partiesInfo || null,
+    })
   }))
   // /admin → Journal and /journal: write, publish and delete posts; upload a picture (blog.js).
   admin.get('/blog/posts', perm('blog.manage'), wrap(async (_req, res) => {

@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { signOutStaff, staffJson } from '../../services/staffAuth.js'
 import { STATUSES, STATUS_KEY, applyFilters, countBy, downloadCsv, groupTable, monthLabel, pct, summarise, topN } from './aggregate.js'
 import SalesView from './SalesView.jsx'
+import NearbyView from './NearbyView.jsx'
 import './mis.css'
 
 /**
@@ -18,6 +19,7 @@ const ICONS = {
   brands: <><path d="M20 12.5 12.5 20a2 2 0 0 1-2.8 0L3 13.3V4h9.3L20 11.7a1 1 0 0 1 0 .8z" /><circle cx="7.5" cy="8.5" r="1.3" /></>,
   leads: <><path d="M9 2.5h6a1 1 0 0 1 1 1V5H8V3.5a1 1 0 0 1 1-1z" /><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" /><path d="M8 11h8M8 15h5" /></>,
   telecallers: <path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z" />,
+  nearby: <><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z" /><circle cx="12" cy="10" r="2.4" /></>,
   reports: <><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5M9 13h6M9 17h6" /></>,
   total: <><circle cx="9" cy="8" r="3.2" /><path d="M3 20a6 6 0 0 1 12 0" /><path d="M16 5.3a3.2 3.2 0 0 1 0 5.4M18 14.4A6 6 0 0 1 21 20" /></>,
   positive: <><circle cx="12" cy="12" r="9" /><path d="m8 12.3 2.8 2.8L16.2 9.6" /></>,
@@ -37,7 +39,7 @@ const Icon = ({ name }) => (
   </svg>
 )
 
-const NAV = [['overview', 'Overview'], ['brands', 'Brands'], ['telecallers', 'Telecallers'], ['reports', 'Reports']]
+const NAV = [['overview', 'Overview'], ['brands', 'Brands'], ['telecallers', 'Telecallers'], ['reports', 'Reports'], ['nearby', 'Nearby parties']]
 // The sheet has two tabs: CALLS (every call a telecaller made) and LEADS (the enquiries that became leads). The dashboard shows one at a time.
 const NOUNS = {
   calls: { one: 'call', many: 'calls', One: 'Call', Many: 'Calls' },
@@ -143,7 +145,8 @@ export default function MisDashboard({ standalone = false }) {
 
   const isSales = which === 'sales'
   const title = isSales ? 'Sales' : NAV.find(([id]) => id === view)?.[1] || 'Overview'
-  const subtitle = isSales ? 'B2B and B2C · ranked by bill value' : data
+  const isNearby = !isSales && view === 'nearby'
+  const subtitle = isSales ? 'B2B and B2C · ranked by bill value' : isNearby ? 'Parties near a PIN code or area, with the distance' : data
     ? `${num(filtered.length)} ${N.one}${filtered.length === 1 ? '' : 's'}${filtering ? ` of ${num(rows.length)}` : ''}${ds.sheetTitle ? ` · ${ds.sheetTitle}` : ''}`
     : ''
 
@@ -201,7 +204,7 @@ export default function MisDashboard({ standalone = false }) {
             <h1>{title}</h1>
             {subtitle && <p className="mis-sub">{subtitle}</p>}
           </div>
-          {data && (
+          {data && !isNearby && (
             <div className="mis-filters">
               <Periods filters={filters} set={set} />
               <DateRange filters={filters} set={set} />
@@ -223,12 +226,13 @@ export default function MisDashboard({ standalone = false }) {
         {!data && !error && <Skeleton />}
 
         {data && isSales && <SalesView sales={data.sales || []} calls={data.rows || []} filters={filters} />}
-        {data && !isSales && ds && <DataNotes data={ds} />}
+        {data && !isSales && !isNearby && ds && <DataNotes data={ds} />}
         {data && !isSales && !data.leads && data.leadsError && <p className="mis-warn">The LEADS tab could not be read: {data.leadsError}</p>}
 
         {data && !isSales && view === 'overview' &&<Overview rows={filtered} sum={sum} set={set} brands={ds.brands} hasDevice={cols.device} />}
         {data && view === 'brands' && <GroupView rows={filtered} field="brand" label="Brand" always={ds.brands} />}
         {data && view === 'telecallers' && cols.telecaller && <GroupView rows={filtered} field="telecaller" label="Telecaller" />}
+        {data && isNearby && <NearbyView />}
         {data && view === 'reports' && <Reports filtered={filtered} kind={ds.kind} hasTelecaller={cols.telecaller} N={N} from={filters.from} to={filters.to} />}
       </main>
     </div>
