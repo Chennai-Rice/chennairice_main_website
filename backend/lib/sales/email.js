@@ -247,9 +247,12 @@ function updateHtml(order, items, vars) {
   }, productLines(items))
 }
 const firstName = (order) => String(order.contact_name || '').split(/\s+/)[0] || 'there'
+// The "Refer a friend" box in the order email is taken off (owner, 5 Dec 2026). Set to true to bring it back.
+const REFER_IN_EMAIL = false
 
 export const templates = {
-  orderPlaced(order, items, payment = null, { referralCode = null } = {}) {
+  orderPlaced(order, items, payment = null, { referralCode: code = null } = {}) {
+    const referralCode = REFER_IN_EMAIL ? code : null
     return {
       template: 'order_placed',
       subject: `Order Confirmed - ${order.order_number}`,
