@@ -577,7 +577,7 @@ export function createSalesRouter({ verifyIdToken } = {}) {
     res.set('Cache-Control', 'no-store')
     const data = await misData()
     res.json({
-      ...nearbyParties(data.parties || [], { q: String(req.query.q || '').slice(0, 80), pin: String(req.query.pin || '').replace(/\D/g, '').slice(0, 6), radius: req.query.km }),
+      ...nearbyParties(data.parties || [], { q: String(req.query.q || '').slice(0, 80), pin: String(req.query.pin || '').replace(/\D/g, '').slice(0, 6), limit: req.query.limit }),
       info: data.partiesInfo || null,
     })
   }))

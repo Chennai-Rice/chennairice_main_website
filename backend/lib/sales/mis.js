@@ -342,13 +342,20 @@ async function readSheet() {
       out.leadsError = err.publicMessage || err.message
     }
   }
-  // The PARTIES tab (the party master: Particulars, Salesman, Address, Contact…) is optional: it feeds "Nearby parties".
-  const partiesTab = tabs.find((p) => /^part(y|ies)/i.test(p.title.trim()))
-  if (partiesTab && partiesTab.sheetId !== calls.sheetId) {
+  // The party master (Particulars, Salesman, Address, Contact…) is optional: it feeds "Nearby parties". It is the tab
+  // named PARTIES / PARTY…, else the first other tab whose header has a Particulars and an Address column.
+  const isPartyHeader = (values) => (values || []).slice(0, 30).some((row) => {
+    const cells = (row || []).map((c) => String(c ?? '').toLowerCase().replace(/[^a-z]/g, ''))
+    return cells.includes('particulars') && cells.includes('address')
+  })
+  const others = tabs.filter((p) => p.sheetId !== calls.sheetId && p.sheetId !== leadsTab?.sheetId)
+  const named = others.filter((p) => /^part(y|ies)/i.test(p.title.trim()))
+  for (const tab of [...named, ...others.filter((p) => !named.includes(p))].slice(0, 12)) {
     try {
-      out.parties = await read(partiesTab)
+      const t = await read(tab)
+      if (isPartyHeader(t.values)) { out.parties = t; break }
     } catch (err) {
-      out.partiesError = err.publicMessage || err.message
+      if (named.includes(tab)) out.partiesError = err.publicMessage || err.message
     }
   }
   // The Sales view reads its own sheet (every tab of it; a tab called B2B or B2C is that business type, any other tab
@@ -395,7 +402,7 @@ export async function misData({ refresh = false } = {}) {
   value.parties = party?.parties || []
   value.partiesInfo = {
     tab: parties?.title || '', found: Boolean(party?.found), count: value.parties.length,
-    placed: value.parties.filter((p) => p.placed).length, error: partiesError || (parties && !party?.found ? 'The PARTIES tab has no "Particulars" and "Address" header row.' : ''),
+    placed: value.parties.filter((p) => p.placed).length, error: partiesError || (parties && !party?.found ? 'The party tab has no "Particulars" and "Address" header row.' : ''),
   }
   cache = { at: Date.now(), value }
   return value

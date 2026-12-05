@@ -1,7 +1,7 @@
 // MIS dashboard → "Nearby parties" (owner, 5 Dec 2026): type a PIN code or an area, get the parties (dealers / shops
-// from the party master: Particulars, Salesman, Address, Contact) nearest to it, with the distance in km.
+// from the party master: Particulars, Salesman, Address, Contact) nearest to it, closest first, with the distance in km.
 //
-// The parties are read from a PARTIES tab of the MIS sheet (the party master pasted or imported as it is: the header
+// The parties are read from the MIS sheet's party tab (any tab with a Particulars and an Address column) (the party master pasted or imported as it is: the header
 // row "Sl No. | Particulars | Salesman | Address | Contact Person | Contact Number-1 | Contact Number-2" is found
 // wherever it is, rows above it are ignored). Each party is placed by the PIN code in its address; one with no PIN is
 // placed by the area or town its address (or name) mentions, and marked approximate.
@@ -205,23 +205,23 @@ export function resolvePlace(q) {
 }
 
 /**
- * Parties within `radius` km of the place `q` (a PIN or area; `pin` picks one of several matches), nearest first.
- * Returns { query, place, choices, radius, results, unplaced, total }.
+ * The parties nearest the place `q` (a PIN or area; `pin` picks one of several matches), nearest first, no distance
+ * limit (owner, 5 Dec 2026: no km filter). `limit` parties at a time (25–500).
+ * Returns { query, place, choices, results, more, unplaced, total }.
  */
-export function nearbyParties(parties, { q, pin = '', radius = 10, limit = 300 } = {}) {
+export function nearbyParties(parties, { q, pin = '', limit = 50 } = {}) {
   const choices = resolvePlace(pin || q)
   const place = choices[0] || null
-  const r = Math.min(500, Math.max(1, Number(radius) || 10))
-  if (!place) return { query: clean(q), place: null, choices: [], radius: r, results: [], unplaced: 0, total: parties.length }
+  const n = Math.min(500, Math.max(25, Number(limit) || 50))
+  if (!place) return { query: clean(q), place: null, choices: [], results: [], more: 0, unplaced: 0, total: parties.length }
   const from = [place.lat, place.lng]
   const results = parties
     .filter((p) => p.placed)
     .map((p) => ({ ...p, km: Math.round(km(from, [p.lat, p.lng]) * 10) / 10 }))
-    .filter((p) => p.km <= r)
     .sort((a, b) => a.km - b.km || Number(a.approx) - Number(b.approx) || a.name.localeCompare(b.name))
   return {
-    query: clean(q), place, choices: pin ? [] : choices.slice(1), radius: r,
-    results: results.slice(0, limit), more: Math.max(0, results.length - limit),
+    query: clean(q), place, choices: pin ? [] : choices.slice(1),
+    results: results.slice(0, n), more: Math.max(0, results.length - n),
     unplaced: parties.filter((p) => !p.placed).length, total: parties.length,
   }
 }
