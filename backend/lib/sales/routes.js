@@ -570,19 +570,17 @@ export function createSalesRouter({ verifyIdToken } = {}) {
   // The MIS dashboard (mis.js): the leads of the MIS Google Sheet. ?refresh=1 reads the sheet again now.
   admin.get('/mis/data', perm('mis.view'), rateLimit({ windowMs: 60000, max: 30 }), wrap(async (req, res) => {
     res.set('Cache-Control', 'no-store')
-    const { parties: _parties, ...data } = await misData({ refresh: req.query.refresh === '1' })
-    res.json(data)
+    res.json(await misData({ refresh: req.query.refresh === '1' }))
   }))
   // MIS → Nearby parties (nearby.js): the parties nearest a PIN code or area. The party list is the one uploaded on the
-  // Nearby parties screen (party-master.js, kept in the database); without one, the MIS sheet's party tab.
+  // Nearby parties screen (party-master.js, kept in the database), separate from the MIS sheet (owner, 5 Dec 2026).
   admin.get('/mis/nearby', perm('mis.view'), rateLimit({ windowMs: 60000, max: 60 }), wrap(async (req, res) => {
     res.set('Cache-Control', 'no-store')
     const uploaded = await loadPartyMaster()
-    const data = uploaded ? null : await misData()
-    const parties = uploaded ? uploaded.parties : data.parties || []
+    const parties = uploaded ? uploaded.parties : []
     res.json({
       ...nearbyParties(parties, { q: String(req.query.q || '').slice(0, 80), pin: String(req.query.pin || '').replace(/\D/g, '').slice(0, 6), limit: req.query.limit }),
-      info: uploaded ? uploaded.info : data.partiesInfo || null,
+      info: uploaded ? uploaded.info : { source: 'upload', found: false, count: 0, placed: 0, error: '' },
     })
   }))
   // Upload the party master CSV (Tally export) for Nearby parties; it replaces the previous list.
