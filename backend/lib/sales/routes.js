@@ -586,7 +586,11 @@ export function createSalesRouter({ verifyIdToken } = {}) {
   // Upload the party master CSV (Tally export) for Nearby parties; it replaces the previous list.
   // The file is sent as text/csv (not JSON: the app's JSON limit is 200 kB), its name in ?filename=.
   admin.post('/mis/parties', perm('mis.view'), rateLimit({ windowMs: 60000, max: 10 }), express.text({ type: ['text/csv', 'text/plain'], limit: '4mb' }), wrap(async (req, res) => {
-    res.json(await savePartyMaster(req.staff, { csv: typeof req.body === 'string' ? req.body : '', filename: String(req.query.filename || '') }))
+    // On Cloud Functions the body is already read into a Buffer (req.body / req.rawBody) before express.text runs.
+    const raw = typeof req.body === 'string' && req.body ? req.body
+      : Buffer.isBuffer(req.body) && req.body.length ? req.body.toString('utf8')
+        : req.rawBody ? Buffer.from(req.rawBody).toString('utf8') : ''
+    res.json(await savePartyMaster(req.staff, { csv: raw.replace(/^﻿/, ''), filename: String(req.query.filename || '') }))
   }))
   // /admin → Journal and /journal: write, publish and delete posts; upload a picture (blog.js).
   admin.get('/blog/posts', perm('blog.manage'), wrap(async (_req, res) => {
