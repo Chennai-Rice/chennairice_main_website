@@ -1,8 +1,8 @@
 // The party master for MIS → Nearby parties, kept in the website's database (owner, 5 Dec 2026): the CSV exported from
 // Tally ("All Parties under: Regionwise Sales @ TN": Sl No., Particulars, Salesman, Address, Contact Person, Contact
 // Number-1, Contact Number-2) is uploaded from the Nearby parties screen and stored as it is in company_settings
-// (key mis_party_master), so no new table is needed. A new upload replaces the list. If none was uploaded, the MIS
-// sheet's party tab is used (mis.js).
+// (key mis_party_master), so no new table is needed. A new upload replaces the list. It is kept separate from the MIS
+// Google Sheet: Nearby parties uses only this list.
 import { query as defaultQuery } from '../db.js'
 import { parseCsv } from './advisor-files.js'
 import { audit } from './staff.js'

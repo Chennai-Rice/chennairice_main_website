@@ -15,7 +15,6 @@ import { parseCsv } from './advisor-files.js'
 import { BRANDS, brandFromText, classifyCall, callOutcome } from './mis-rules.js'
 import { httpError } from './util.js'
 import { buildSales } from './mis-sales.js'
-import { parseParties } from './nearby.js'
 
 const SHEET_ID = () => process.env.MIS_SHEET_ID || '1J6J5zmeyEfM_RRHOy4HX6OKi8XFZ3fK4L1YtsyAKirM'
 // The Sales view has its own sheet (27 Nov 2026): calls and leads stay on the MIS sheet above.
@@ -273,11 +272,7 @@ function sampleSheet() {
       `90000${String(10000 + i * 37).slice(-5)}`, ['Chennai', 'Erode', 'Salem', 'Coimbatore'][i % 4], stages[(i * 13) % 102], statuses[(i * 25) % 102], callers[i % 3], i % 5 === 0 ? 'Asked for a call back' : '',
     ])
   }
-  // A few sample parties (made-up names) for "Nearby parties".
-  const parties = [['Sl No.', 'Particulars', 'Salesman', 'Address', 'Contact Person', 'Contact Number-1', 'Contact Number-2'],
-    ...[['Koyambedu', '600107'], ['Anna Nagar', '600040'], ['Vadapalani', '600026'], ['Tambaram', '600045'], ['Erode', '638001'], ['Salem', '636001'], ['Gandhipuram, Coimbatore', '641012'], ['Palladam, Tirupur', '']]
-      .map(([area, pin], i) => [String(i + 1), `Sample Traders ${i + 1}, ${area.split(',')[0]}`, ['Rajan', 'Subash', 'Kanjayan'][i % 3], `${i + 10}, Main Bazaar, ${area}${pin ? ' - ' + pin : ''}`, 'Sample', `90000${String(20000 + i)}`, ''])]
-  return { title: 'Sample data', values, parties: { title: 'PARTIES', values: parties } }
+  return { title: 'Sample data', values }
 }
 
 async function sheetsToken() {
@@ -342,22 +337,6 @@ async function readSheet() {
       out.leadsError = err.publicMessage || err.message
     }
   }
-  // The party master (Particulars, Salesman, Address, Contact…) is optional: it feeds "Nearby parties". It is the tab
-  // named PARTIES / PARTY…, else the first other tab whose header has a Particulars and an Address column.
-  const isPartyHeader = (values) => (values || []).slice(0, 30).some((row) => {
-    const cells = (row || []).map((c) => String(c ?? '').toLowerCase().replace(/[^a-z]/g, ''))
-    return cells.includes('particulars') && cells.includes('address')
-  })
-  const others = tabs.filter((p) => p.sheetId !== calls.sheetId && p.sheetId !== leadsTab?.sheetId)
-  const named = others.filter((p) => /^part(y|ies)/i.test(p.title.trim()))
-  for (const tab of [...named, ...others.filter((p) => !named.includes(p))].slice(0, 12)) {
-    try {
-      const t = await read(tab)
-      if (isPartyHeader(t.values)) { out.parties = t; break }
-    } catch (err) {
-      if (named.includes(tab)) out.partiesError = err.publicMessage || err.message
-    }
-  }
   // The Sales view reads its own sheet (every tab of it; a tab called B2B or B2C is that business type, any other tab
   // is named by its title). Optional: if it cannot be read, calls and leads are still shown.
   out.sales = []
@@ -384,7 +363,7 @@ async function readSheet() {
 export async function misData({ refresh = false } = {}) {
   const age = cache ? Date.now() - cache.at : Infinity
   if (cache && (age < CACHE_MS ? !refresh || age < MIN_REFRESH_MS : false)) return cache.value
-  const { title, values, leads, leadsError, sales, parties, partiesError } = await readSheet()
+  const { title, values, leads, leadsError, sales } = await readSheet()
   const value = { fetchedAt: new Date().toISOString(), ...buildDataset(values, { sheetTitle: title }), leads: null, leadsError: leadsError || '' }
   if (leads) {
     try {
@@ -397,13 +376,6 @@ export async function misData({ refresh = false } = {}) {
   // Tabs with no sales header (notes, lists) are left out, unless none of them has one: then the reasons are shown.
   const usable = built.filter((t) => !t.error)
   value.sales = usable.length ? usable : built
-  // Parties for "Nearby parties" (kept on the server: /mis/data sends only how many, /mis/nearby searches them).
-  const party = parties ? parseParties(parties.values) : null
-  value.parties = party?.parties || []
-  value.partiesInfo = {
-    tab: parties?.title || '', found: Boolean(party?.found), count: value.parties.length,
-    placed: value.parties.filter((p) => p.placed).length, error: partiesError || (parties && !party?.found ? 'The party tab has no "Particulars" and "Address" header row.' : ''),
-  }
   cache = { at: Date.now(), value }
   return value
 }

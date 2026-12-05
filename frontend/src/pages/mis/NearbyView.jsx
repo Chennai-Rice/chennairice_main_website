@@ -4,7 +4,7 @@ import { downloadCsv } from './aggregate.js'
 
 /**
  * MIS → Nearby parties (5 Dec 2026): type a PIN code or an area and see the parties of the party master (Particulars,
- * Salesman, Address, Contact: the Tally CSV uploaded here and kept in the database, else the MIS sheet's party tab) nearest to it, closest first, with the distance in km. No distance
+ * Salesman, Address, Contact: the Tally CSV uploaded here and kept in the database, separate from the MIS sheet) nearest to it, closest first, with the distance in km. No distance
  * filter (owner): the nearest 50, and more on request.
  * The search runs on the server (backend/lib/sales/nearby.js): distances are straight-line km between PIN code centres.
  */
