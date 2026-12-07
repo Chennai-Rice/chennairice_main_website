@@ -535,12 +535,79 @@ export function MetaAdsPanel({ period }) {
   )
 }
 
+const rowKey = (r) => r.id || r.name
+const istDateTime = (iso) => (iso ? new Date(iso).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—')
+const istDay = (day) => new Date(day + 'T00:00:00+05:30').toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short' })
+
+/** Details of one Google Ads row (owner, 5 Dec 2026): its orders, its days, the pages and ads, its sign-ups. */
+export function GoogleAdsDetail({ row, onClose }) {
+  const d = row.detail
+  const pageText = (p) => (p ? String(p).split('?')[0] : '—')
+  return (
+    <section className="an-gads-detail" aria-label={`Details: ${row.name}`}>
+      <div className="an-gads-detail-head">
+        <h3>Details · {row.name}</h3>
+        <button type="button" className="wh-btn wh-btn--outline wh-btn--small" onClick={onClose}>Close</button>
+      </div>
+      {row.untagged && !row.free && <p className="wh-muted wh-small">Visits from a Google ad whose link did not say which campaign it was (no utm_campaign and no gad_campaignid), or named a campaign that is not in the account.</p>}
+      {row.free && <p className="wh-muted wh-small">Free product listings on Google (Shopping tab and product results) from Merchant Center: no ad was paid for these visits.</p>}
+
+      <h4>Orders ({count(d.orders.length)})</h4>
+      <Table empty="No paid orders from this row in the period." rows={d.orders} cols={[
+        { label: 'Order', value: (o) => <strong>{o.number}</strong> },
+        { label: 'Placed', value: (o) => istDateTime(o.at) },
+        { label: 'Products', value: (o) => o.items || '—' },
+        { label: 'Amount', value: (o) => inr(o.amount), num: true },
+        { label: 'Status', value: (o) => String(o.status || '').replace(/_/g, ' ') },
+        { label: 'Landed on', value: (o) => pageText(o.landing) },
+        { label: 'Search words', value: (o) => o.term || '—' },
+      ]} />
+
+      <h4>Day by day</h4>
+      <Table empty="Nothing recorded in the period." rows={d.days} cols={[
+        { label: 'Day', value: (x) => istDay(x.day) },
+        { label: 'Website visits', value: (x) => count(x.visits), num: true },
+        { label: 'Sign-ups', value: (x) => count(x.leads), num: true },
+        { label: 'Orders', value: (x) => count(x.orders), num: true },
+        { label: 'Revenue', value: (x) => (x.revenue ? inr(x.revenue) : '—'), num: true },
+      ]} />
+
+      <div className="an-gads-detail-two">
+        <div>
+          <h4>Pages that brought orders and sign-ups</h4>
+          <Table empty="No landing page recorded." rows={d.pages} cols={[
+            { label: 'Page', value: (p) => p.page },
+            { label: 'Orders', value: (p) => count(p.orders), num: true },
+            { label: 'Sign-ups', value: (p) => count(p.leads), num: true },
+          ]} />
+        </div>
+        <div>
+          <h4>Visits by ad (from the link's utm_content)</h4>
+          <Table empty="The links do not name an ad." rows={d.ads} cols={[
+            { label: 'Ad', value: (a) => a.ad },
+            { label: 'Visits', value: (a) => count(a.visits), num: true },
+          ]} />
+        </div>
+      </div>
+
+      <h4>Sign-ups ({count(d.leads.length)})</h4>
+      <Table empty="No sign-ups from this row in the period." rows={d.leads} cols={[
+        { label: 'Day', value: (l) => istDay(l.day) },
+        { label: 'Landed on', value: (l) => pageText(l.landing) },
+        { label: 'Phone checked', value: (l) => (l.verified ? 'Yes (OTP)' : 'No') },
+      ]} />
+      <p className="wh-muted wh-small">Names and phone numbers are not shown here; they are in Customers and the CRM.</p>
+    </section>
+  )
+}
+
 /**
  * Google Ads — live: each Google Ads campaign (through Sales Daddy, backend/lib/sales/google-ads.js) beside
  * the website's own visits, sign-ups and orders from it. Google's figures cover the last N days up to today.
  */
 export function GoogleAdsPanel({ period }) {
   const [state, setState] = useState({ data: null, error: '', loading: true })
+  const [openKey, setOpenKey] = useState(null)
   const load = useCallback((refresh = false) => {
     setState((s) => ({ ...s, loading: true, error: '' }))
     staffJson(`/api/admin/analyst/google-ads?from=${period.from}&to=${period.to}${refresh ? '&refresh=1' : ''}`)
@@ -571,7 +638,13 @@ export function GoogleAdsPanel({ period }) {
     ...site,
     { label: 'Cost / order', value: (r) => (r.costPerOrder == null ? (r.untagged ? '' : '—') : money2(r.costPerOrder)), num: true },
     { label: 'ROAS', value: (r) => (r.roas == null ? (r.untagged ? '' : '—') : `${r.roas}×`), num: true },
+    { label: 'Details', value: (r) => (r.detail ? (
+      <button type="button" className="wh-btn wh-btn--outline wh-btn--small" aria-expanded={openKey === rowKey(r)}
+        onClick={() => setOpenKey((k) => (k === rowKey(r) ? null : rowKey(r)))}>{openKey === rowKey(r) ? 'Hide' : 'Details'}</button>
+    ) : '') },
   ]
+  const allRows = d?.connected ? [...d.campaigns, ...(d.untagged ? [d.untagged] : []), ...(d.free ? [d.free] : [])] : []
+  const opened = allRows.find((r) => rowKey(r) === openKey)
   return (
     <Panel title="Google Ads — live" wide
       note={d?.connected ? `Google's figures are for the last ${d.days} day${d.days === 1 ? '' : 's'} up to today; the website's are for the period chosen above. Google's own conversion count appears once the Purchase conversion tag reports.` : 'Straight from Google Ads, next to what the website recorded from the same campaign.'}>
@@ -589,8 +662,9 @@ export function GoogleAdsPanel({ period }) {
             <Tile label="Orders" value={count(d.totals.orders)} note={d.totals.costPerOrder == null ? 'No orders from Google Ads yet' : `${money2(d.totals.costPerOrder)} per order`} icon="orders" />
             <Tile label="ROAS" value={d.totals.roas == null ? '—' : `${d.totals.roas}×`} note={`${inr(d.totals.revenue)} revenue ÷ spend`} icon="reports" />
           </section>
-          <Table cols={cols} rows={d.untagged ? [...d.campaigns, d.untagged] : d.campaigns} rowClass={(r) => (r.untagged ? 'an-meta-ad' : 'an-meta-campaign')}
+          <Table cols={cols} rows={allRows} rowClass={(r) => `${r.untagged ? 'an-meta-ad' : 'an-meta-campaign'}${openKey === rowKey(r) ? ' is-open' : ''}`}
             empty="No Google Ads campaigns ran in this period." />
+          {opened && <GoogleAdsDetail row={opened} onClose={() => setOpenKey(null)} />}
           <p className="wh-muted wh-small an-meta-foot">
             {d.account ? `Account ${String(d.account).replace(/(\d{3})(\d{3})(\d{4})/, '$1-$2-$3')} · ` : ''}Updated {new Date(d.fetchedAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}.
             {' '}<button type="button" className="wh-btn wh-btn--outline wh-btn--small" disabled={state.loading} onClick={() => load(true)}>{state.loading ? 'Refreshing…' : 'Refresh from Google'}</button>
@@ -874,7 +948,7 @@ export function GoogleAdsPanelFriendly({ period }) {
             <DetailToggle full={full} setFull={setFull} />
             <Glossary which="google" />
           </div>
-          <Table cols={cols} rows={d.untagged ? [...d.campaigns, d.untagged] : d.campaigns} rowClass={(r) => (r.untagged ? 'an-meta-ad' : 'an-meta-campaign')}
+          <Table cols={cols} rows={[...d.campaigns, ...(d.untagged ? [d.untagged] : []), ...(d.free ? [d.free] : [])]} rowClass={(r) => (r.untagged ? 'an-meta-ad' : 'an-meta-campaign')}
             empty="No Google Ads campaigns ran in this period." />
           <p className="wh-muted wh-small an-meta-foot">
             {d.account ? `Account ${String(d.account).replace(/(\d{3})(\d{3})(\d{4})/, '$1-$2-$3')} · ` : ''}Updated {new Date(d.fetchedAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}.

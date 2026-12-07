@@ -76,6 +76,8 @@ import { listReports, reportCsv } from './reports.js'
 import { contestReport } from './contest.js'
 import { loginWriter } from './writer-login.js'
 import { misData } from './mis.js'
+import { nearbyParties } from './nearby.js'
+import { loadPartyMaster, savePartyMaster } from './party-master.js'
 import { publishedPosts, publishedPost, allPosts, openPost, savePost as saveBlogPost, deletePost as deleteBlogPost, saveImage, readImage, MAX_IMAGE_BYTES } from './blog.js'
 import { syncSettlements, importSettlementFile } from './settlements.js'
 import { accountsSummary, invoiceRegister, invoiceRegisterCsv, paymentsList, refundsList, period } from './accounts.js'
@@ -569,6 +571,26 @@ export function createSalesRouter({ verifyIdToken } = {}) {
   admin.get('/mis/data', perm('mis.view'), rateLimit({ windowMs: 60000, max: 30 }), wrap(async (req, res) => {
     res.set('Cache-Control', 'no-store')
     res.json(await misData({ refresh: req.query.refresh === '1' }))
+  }))
+  // MIS → Nearby parties (nearby.js): the parties nearest a PIN code or area. The party list is the one uploaded on the
+  // Nearby parties screen (party-master.js, kept in the database), separate from the MIS sheet (owner, 5 Dec 2026).
+  admin.get('/mis/nearby', perm('mis.view'), rateLimit({ windowMs: 60000, max: 60 }), wrap(async (req, res) => {
+    res.set('Cache-Control', 'no-store')
+    const uploaded = await loadPartyMaster()
+    const parties = uploaded ? uploaded.parties : []
+    res.json({
+      ...nearbyParties(parties, { q: String(req.query.q || '').slice(0, 80), pin: String(req.query.pin || '').replace(/\D/g, '').slice(0, 6), limit: req.query.limit }),
+      info: uploaded ? uploaded.info : { source: 'upload', found: false, count: 0, placed: 0, error: '' },
+    })
+  }))
+  // Upload the party master CSV (Tally export) for Nearby parties; it replaces the previous list.
+  // The file is sent as text/csv (not JSON: the app's JSON limit is 200 kB), its name in ?filename=.
+  admin.post('/mis/parties', perm('mis.view'), rateLimit({ windowMs: 60000, max: 10 }), express.text({ type: ['text/csv', 'text/plain'], limit: '4mb' }), wrap(async (req, res) => {
+    // On Cloud Functions the body is already read into a Buffer (req.body / req.rawBody) before express.text runs.
+    const raw = typeof req.body === 'string' && req.body ? req.body
+      : Buffer.isBuffer(req.body) && req.body.length ? req.body.toString('utf8')
+        : req.rawBody ? Buffer.from(req.rawBody).toString('utf8') : ''
+    res.json(await savePartyMaster(req.staff, { csv: raw.replace(/^﻿/, ''), filename: String(req.query.filename || '') }))
   }))
   // /admin → Journal and /journal: write, publish and delete posts; upload a picture (blog.js).
   admin.get('/blog/posts', perm('blog.manage'), wrap(async (_req, res) => {

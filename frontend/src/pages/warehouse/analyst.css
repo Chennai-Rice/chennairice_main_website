@@ -345,3 +345,11 @@
 .an-glossary dt { font-weight: 700; }
 .an-glossary dd { margin: 0; }
 @media (max-width: 640px) { .an-glossary dl div { grid-template-columns: 1fr; gap: 2px; } }
+
+/* Google Ads — live → Details of one row (owner, 5 Dec 2026) */
+.an-table tr.is-open td { background: #fbf3e9; }
+.an-gads-detail { margin-top: 14px; padding: 16px; border: 1px solid #ecdcc8; border-radius: 12px; background: #fffdf9; }
+.an-gads-detail-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.an-gads-detail-head h3 { margin: 0; font-size: 1rem; }
+.an-gads-detail h4 { margin: 18px 0 8px; font-size: 0.92rem; }
+.an-gads-detail-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 0 20px; }

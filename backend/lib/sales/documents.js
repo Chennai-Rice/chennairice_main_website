@@ -75,7 +75,7 @@ export function invoiceHtml(detail, { forCustomer = false } = {}) {
       <td class="n">${l.rate != null ? money(l.rate) : ''}</td>
       <td>${l.bags != null ? 'Bags' : ''}</td>
       <td></td>
-      <td class="n b">${money(l.amount)}</td></tr>`).join('')
+      <td class="n b">${l.amount < 0 ? '(-)' + money(-l.amount) : money(l.amount)}</td></tr>`).join('')
   const subtotal = m.taxRows.length || m.discount ? `<tr><td></td><td></td><td></td><td></td><td></td><td></td><td></td>
       <td class="n" style="border-top:1px solid #000">${money(m.taxable)}</td></tr>` : ''
   const taxRows = m.taxRows.map((t) => `<tr><td></td><td class="n it b">${esc(t.label)}</td><td></td><td></td>

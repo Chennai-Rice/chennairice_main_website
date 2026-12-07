@@ -243,6 +243,61 @@ test('From Paddy to Pack: Packing shows this rice\'s own bag and Customer its ow
   await expect(page.locator('.jr-step', { hasText: 'Customer' }).locator('img')).toHaveAttribute('src', /^\/assets\/dishes\//)
 })
 
+test('Kitchidi Ponni 5 kg offer: ₹599 with free delivery, 2 bags ₹1,198 − ₹50 = ₹1,148 on the page and in the cart', async ({ page, tracking }) => {
+  void tracking
+  const free = { TN: 0, SOUTH: 0, NORTH: 0, NE: 0 }
+  await page.route('**/api/catalog', (route) => route.fulfill({ json: { products: [{
+    slug: 'kitchidi-ponni-rice', name: 'Kitchidi Ponni Rice', tag: '1 Year Aged',
+    variants: [{ packKg: 5, price: 599, mrp: null, delivery: free, deal: { qty: 2, save: 50 }, inStock: true }],
+  }] } }))
+  await page.route('**/api/checkout/quote', (route) => {
+    const qty = route.request().postDataJSON().items[0].qty
+    const total = 599 * qty - 50 * Math.floor(qty / 2)
+    return route.fulfill({ json: { lines: [{ id: 'kitchidi-ponni-rice-5kg', packKg: 5, qty, unitPrice: 599, lineTotal: total, deal: { qty: 2, save: 50 }, dealSaving: 50 * Math.floor(qty / 2) }],
+      subtotal: total, shipping: null, deliveryOptions: [], total, currency: 'INR' } })
+  })
+  await page.goto('/products/kitchidi-ponni-rice')
+  // Available offers (owner, 4 Dec 2026): the deal row and TN free delivery; one tap picks 2 bags and it reads Applied.
+  const offer = page.locator('.po').first()
+  await expect(offer).toContainText('Buy 2 bags, save ₹50.')
+  await expect(offer).toContainText('Free delivery')
+  await expect(offer).toContainText('2 bags for ₹1,148')
+  await expect(offer.locator('s')).toHaveText('₹1,198')
+  await expect(page.locator('.pdp-price-mrp')).toHaveCount(0) // no MRP beside the offer
+  await offer.getByRole('button', { name: 'Pick 2 bags' }).click()
+  await expect(page.locator('.pdp-price')).toHaveText('₹1,148')
+  await expect(page.locator('.po.po--won')).toContainText('Applied · ₹50 saved')
+  await page.getByRole('button', { name: /decrease/i }).first().click()
+  await expect(page.locator('.po.po--won')).toHaveCount(0)
+  await page.locator('.pdp-add-btn').click()
+  await page.goto('/cart')
+  // One bag: the highlighted nudge, one tap adds the second bag.
+  const nudge = page.locator('.cart-item .deal-nudge')
+  await expect(nudge).toContainText('Add 1 more bag · save ₹50 · Free delivery')
+  await expect(nudge).toContainText('1 of 2 bags')
+  await nudge.getByRole('button', { name: /Add 1 more bag/ }).click()
+  await expect(page.locator('.cart-item .qty-value')).toHaveText('2')
+  await expect(page.locator('.cart-item-total')).toContainText('₹1,148')
+  await expect(page.locator('.cart-item .deal-nudge--done')).toContainText('₹50 saved · 2-bag offer applied · Free delivery')
+  const summary = page.locator('.cart-summary')
+  await expect(summary).toContainText('Free')
+  await expect(summary.locator('.summary-row--total')).toContainText('₹1,148')
+})
+
+test('Proceed to cart bar: the 2-bag strip, one tap adds the bag, turns green and tucks away', async ({ page, tracking }) => {
+  void tracking
+  await page.addInitScript(() => localStorage.setItem('chennai-rice-cart', JSON.stringify([
+    { id: 'kitchidi-ponni-rice-5kg', name: 'Kitchidi Ponni Rice (5 kg)', tag: '1 Year Aged', price: 599, packKg: 5, deal: { qty: 2, save: 50 }, freeDelivery: true, qty: 1 }])))
+  await page.goto('/rice-products')
+  await answerCookies(page, 'Reject')
+  const strip = page.locator('.checkout-bar .bds')
+  await expect(strip).toContainText('Add 1 more bag · save ₹50')
+  await strip.getByRole('button', { name: /Add 1 more/ }).click()
+  await expect(strip).toContainText('₹50 saved')
+  await expect(strip).toHaveCount(0, { timeout: 5000 }) // tucked away after the green moment
+  await expect(page.locator('.checkout-bar')).toContainText('2 items in cart · ₹50 saved · Free delivery')
+})
+
 test('product page with no reviews: no review section and no stars', async ({ page, tracking }) => {
   void tracking
   await page.goto('/products/special-rajabhogam-rice')
@@ -449,6 +504,55 @@ test('Accounts refunds: approve or not approve a refund request, raise a new one
   await expect(page.getByText(/Also cancel the order when approved/)).toBeVisible()
   await page.getByRole('button', { name: 'Raise refund request' }).click()
   await expect(page.getByText('Refund request for CR-20261128-TEST2 raised. It now waits for approval.')).toBeVisible()
+  const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+  expect(wide, info.project.name).toBeLessThanOrEqual(1)
+})
+
+// MIS → Nearby parties (owner, 5 Dec 2026): a PIN code or area gives the nearest parties with the distance.
+test('MIS dashboard: Nearby parties searches a PIN code and lists every party nearest first', async ({ page, tracking }, info) => {
+  void tracking
+  // The real search code (nearby.js, no database) on made-up parties, so the screen gets what the API would send. It runs
+  // in its own Node process: Playwright's loader stalls on the large PIN location file.
+  const path = require('path')
+  const nearbyUrl = require('url').pathToFileURL(path.join(__dirname, '..', 'backend', 'lib', 'sales', 'nearby.js')).href
+  const search = (q) => JSON.parse(require('child_process').execFileSync(process.execPath, ['--input-type=module', '-e', `
+    const { parseParties, nearbyParties } = await import(${JSON.stringify(nearbyUrl)})
+    const rows = [['Koyambedu', '600107'], ['Anna Nagar', '600040'], ['Vadapalani', '600026'], ['Tambaram', '600045'], ['Salem', '636001']]
+      .map(([area, pin], i) => [String(i + 1), 'Sample Traders ' + (i + 1) + ', ' + area, 'Rajan', (i + 10) + ', Main Bazaar, ' + area + ' - ' + pin, 'Sample', '9000020000' .slice(0, 9) + i, ''])
+    const { parties } = parseParties([['Sl No.', 'Particulars', 'Salesman', 'Address', 'Contact Person', 'Contact Number-1', 'Contact Number-2'], ...rows])
+    process.stdout.write(JSON.stringify(nearbyParties(parties, { q: ${JSON.stringify(q)} })))`], { encoding: 'utf8' }))
+  const parties = { length: 5 }
+  const data = {
+    fetchedAt: new Date().toISOString(), kind: 'calls', sheetTitle: 'Sample', rows: [], brands: ['CRI'], mapping: {}, headers: ['Date'], missing: [],
+    unmappedStatuses: [], datesRead: 0, leads: null, leadsError: '', sales: [],
+    partiesInfo: { tab: 'PARTIES', found: true, count: parties.length, placed: parties.length, error: '' },
+  }
+  await page.addInitScript(() => sessionStorage.setItem('cr.writer.token', JSON.stringify({ token: 'test', expiresAt: new Date(Date.now() + 3600e3).toISOString() })))
+  await page.route('**/api/admin/me', (r) => r.fulfill({ json: { email: 'mis@test', role: 'mis', permissions: ['mis.view'] } }))
+  await page.route('**/api/admin/mis/data**', (r) => r.fulfill({ json: data }))
+  let asked = null
+  await page.route('**/api/admin/mis/nearby**', (r) => {
+    const u = new URL(r.request().url())
+    asked = Object.fromEntries(u.searchParams)
+    return r.fulfill({ json: { ...search(asked.pin || asked.q), info: data.partiesInfo } })
+  })
+  const appHtml = require('fs').readFileSync(path.join(__dirname, '..', 'dist', 'app.html'), 'utf8')
+  await page.route('**/admin', (r) => r.fulfill({ contentType: 'text/html', body: appHtml }))
+  await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.fulfill({ contentType: 'text/css', body: '' }))
+  await page.goto('/admin')
+  if (info.project.name === 'phone') await page.getByRole('button', { name: 'Open menu' }).click()
+  await page.getByRole('button', { name: 'Nearby parties' }).click()
+  await expect(page.getByRole('heading', { name: 'Nearby parties', level: 1 })).toBeVisible({ timeout: 15000 })
+  await page.getByLabel('PIN code or area').fill('600107')
+  await page.getByRole('button', { name: 'Search', exact: true }).click()
+  await expect(page.getByRole('heading', { name: /Nearest parties to 600107/ })).toBeVisible()
+  expect(asked).toMatchObject({ q: '600107', limit: '50' })
+  await expect(page.getByLabel('Within')).toHaveCount(0) // no distance filter (owner)
+  const rows = page.locator('.mis-table tbody tr')
+  await expect(rows).toHaveCount(5) // every party, however far
+  await expect(rows.first()).toContainText('Sample Traders 1, Koyambedu')
+  await expect(rows.first()).toContainText('< 1 km')
+  await expect(rows.last()).toContainText('Sample Traders 5, Salem')
   const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
   expect(wide, info.project.name).toBeLessThanOrEqual(1)
 })

@@ -246,10 +246,17 @@ async function resumeRetry(db, t) {
        left join product_variants v on v.id = i.variant_id left join products p on p.id = v.product_id where i.order_id = $1`, [o.id])
   const a = o.shipping_address || {}
   return {
-    items: lines.filter((l) => l.slug).map((l) => ({
-      id: `${l.slug}-${Number(l.pack_kg)}kg`, name: `${l.product_name} (${Number(l.pack_kg)} kg)`, qty: l.quantity,
-      price: Number(l.unit_price_paise) / 100, packKg: Number(l.pack_kg), image: l.image_url,
-    })),
+    // A deal line is stored as more than one row of the same pack (deals.js orderItemRows): one cart item each,
+    // quantities added, at the highest row price (the pack's own price; the cart works the deal out again).
+    items: [...lines.filter((l) => l.slug).reduce((m, l) => {
+      const id = `${l.slug}-${Number(l.pack_kg)}kg`
+      const price = Number(l.unit_price_paise) / 100
+      const had = m.get(id)
+      if (had) { had.qty += l.quantity; had.price = Math.max(had.price, price) } else {
+        m.set(id, { id, name: `${l.product_name} (${Number(l.pack_kg)} kg)`, qty: l.quantity, price, packKg: Number(l.pack_kg), image: l.image_url })
+      }
+      return m
+    }, new Map()).values()],
     contact: {
       name: o.contact_name || '', phone: o.contact_phone || '', email: o.contact_email || '',
       addressLine1: a.line1 || '', addressLine2: a.line2 || '', city: a.city || '', state: a.state || '', pincode: a.pincode || '',

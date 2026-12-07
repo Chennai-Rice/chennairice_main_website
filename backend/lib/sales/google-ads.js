@@ -73,21 +73,59 @@ export function daysUpToToday(from, now = Date.now()) {
   return Math.min(365, Math.max(1, Math.round((Date.parse(today) - Date.parse(from)) / 86400000) + 1))
 }
 
-/** The website's own records from Google Ads for a period. */
+/** The website's own records from Google Ads for a period: visits per day and ad, and each sign-up and paid order (for
+ *  the Details of a row, owner 5 Dec 2026). No names, phone numbers or addresses: order numbers, products and pages. */
 async function siteRecords(from, to, query) {
   const [visits, leads, orders] = await Promise.all([
-    query(`select campaign, sum(visits)::int as n from traffic_visits
-            where day between $1::date and $2::date and source in ('google_ads', 'google_shopping') group by 1`, [from, to]),
-    query(`select coalesce(campaign, '') as campaign, count(*)::int as n from contest_leads
-            where source in ('google_ads', 'google_shopping') and (created_at at time zone 'Asia/Kolkata')::date between $1::date and $2::date group by 1`, [from, to]),
-    query(`select coalesce(o.traffic_campaign, '') as campaign, count(*)::int as n, coalesce(sum(o.total_paise), 0)::bigint as paise
+    query(`select source, campaign, to_char(day, 'YYYY-MM-DD') as day, ad, sum(visits)::int as n from traffic_visits
+            where day between $1::date and $2::date and source in ('google_ads', 'google_shopping') group by 1, 2, 3, 4`, [from, to]),
+    query(`select source, coalesce(campaign, '') as campaign, 1 as n, to_char(created_at at time zone 'Asia/Kolkata', 'YYYY-MM-DD') as day,
+                   coalesce(ad, '') as ad, coalesce(landing, '') as landing, phone_verified as verified
+              from contest_leads
+            where source in ('google_ads', 'google_shopping') and (created_at at time zone 'Asia/Kolkata')::date between $1::date and $2::date`, [from, to]),
+    query(`select o.traffic_source as source, coalesce(o.traffic_campaign, '') as campaign, 1 as n, o.total_paise as paise,
+                   o.order_number as number, o.placed_at as at, o.status, coalesce(o.traffic_ad, '') as ad,
+                   coalesce(o.attribution->>'landing', '') as landing, coalesce(o.attribution->>'utm_term', '') as term,
+                   (select string_agg(i.product_name || ' ' || (i.pack_kg::float8)::text || ' kg × ' || i.quantity, ', ' order by i.product_name)
+                      from order_items i where i.order_id = o.id) as items
              from orders o
             where o.traffic_source in ('google_ads', 'google_shopping') and o.placed_at is not null and o.payment_status in ('paid', 'partially_refunded')
               and o.status not in ('cancelled', 'returned') and (o.placed_at at time zone 'Asia/Kolkata')::date between $1::date and $2::date
-            group by 1`, [from, to]),
+            order by o.placed_at desc`, [from, to]),
   ])
   return { visits: visits.rows, leads: leads.rows, orders: orders.rows }
 }
+
+/** A row's Details, filled as the website's records are added to it. */
+const newDetail = () => ({ days: new Map(), ads: new Map(), pages: new Map(), orders: [], leads: [] })
+function addDetail(d, kind, r) {
+  const day = r.day || (r.at ? new Date(new Date(r.at).getTime() + IST).toISOString().slice(0, 10) : '')
+  if (day) {
+    const x = d.days.get(day) || { day, visits: 0, leads: 0, orders: 0, revenue: 0 }
+    x[kind] += num(r.n)
+    if (kind === 'orders') x.revenue = round2(x.revenue + num(r.paise) / 100)
+    d.days.set(day, x)
+  }
+  if (kind === 'visits' && r.ad) d.ads.set(r.ad, (d.ads.get(r.ad) || 0) + num(r.n))
+  if (kind !== 'visits' && r.landing) {
+    const page = String(r.landing).split('?')[0] || '/'
+    const x = d.pages.get(page) || { page, leads: 0, orders: 0 }
+    x[kind] += 1
+    d.pages.set(page, x)
+  }
+  if (kind === 'leads' && r.day) d.leads.push({ day: r.day, landing: r.landing || '', ad: r.ad || '', verified: Boolean(r.verified) })
+  if (kind === 'orders' && r.number) {
+    d.orders.push({ number: r.number, at: r.at ? new Date(r.at).toISOString() : null, amount: round2(num(r.paise) / 100), items: r.items || '',
+      status: r.status || '', landing: r.landing || '', term: r.term || '', ad: r.ad || '', tag: r.campaign || '' })
+  }
+}
+const finishDetail = (d) => ({
+  days: [...d.days.values()].sort((a, b) => (a.day < b.day ? 1 : -1)),
+  ads: [...d.ads].map(([ad, visits]) => ({ ad, visits })).sort((a, b) => b.visits - a.visits).slice(0, 20),
+  pages: [...d.pages.values()].sort((a, b) => b.orders - a.orders || b.leads - a.leads).slice(0, 20),
+  orders: d.orders.slice(0, 100),
+  leads: d.leads.sort((a, b) => (a.day < b.day ? 1 : -1)).slice(0, 100),
+})
 
 /** Google's campaigns joined to the website's records (pure). */
 export function buildGoogleReport(google, site) {
@@ -110,21 +148,49 @@ export function buildGoogleReport(google, site) {
     })
   const byKey = new Map()
   for (const c of campaigns) { byKey.set(norm(c.id), c); byKey.set(norm(c.name), c) }
+  // The link's tag is often a short form of the campaign's name (owner, 5 Dec 2026): "cri kitchidi ponni pmax
+  // dec26" for "CRI | PMax | Kitchidi Ponni | Sales | 4 Dec'26". Every word of the tag in the name, and only one
+  // campaign like that, is a match.
+  const words = (s) => String(s || '').toLowerCase().replace(/['’]/g, '').split(/[^a-z0-9]+/).filter(Boolean)
+  const named = campaigns.map((c) => ({ c, w: new Set(words(c.name)) }))
+  const find = (tag) => {
+    const hit = byKey.get(norm(tag))
+    if (hit) return hit
+    const w = words(tag)
+    if (w.length < 2) return null
+    const m = named.filter((x) => w.every((t) => x.w.has(t)))
+    return m.length === 1 ? m[0].c : null
+  }
   // Google Ads traffic whose link did not name a campaign (or named one not in the account).
   const untagged = { id: '', name: 'Google Ads — campaign not in the link', untagged: true, site: { visits: 0, leads: 0, orders: 0, revenue: 0 } }
+  // Merchant Center free listings (Shopping tab, product results): Google sends these visits without an ad, so
+  // no campaign paid for them (attribution.js: srsltid with no ad click → 'Merchant Center').
+  const free = { id: '', name: 'Merchant Center — free listings (no ad spend)', untagged: true, free: true, site: { visits: 0, leads: 0, orders: 0, revenue: 0 } }
+  const bucket = (r) => {
+    const hit = find(r.campaign)
+    if (hit) return hit
+    return r.source === 'google_shopping' && (!r.campaign || r.campaign === 'Merchant Center') ? free : untagged
+  }
+  const details = new Map()
   const add = (rows, key, value = (r) => r.n) => {
-    for (const r of rows) (byKey.get(norm(r.campaign)) || untagged).site[key] += value(r)
+    for (const r of rows) {
+      const b = bucket(r)
+      b.site[key] += value(r)
+      if (key !== 'revenue') { if (!details.has(b)) details.set(b, newDetail()); addDetail(details.get(b), key, r) }
+    }
   }
   add(site.visits, 'visits')
   add(site.leads, 'leads')
   add(site.orders, 'orders')
   add(site.orders, 'revenue', (r) => num(r.paise) / 100)
+  for (const b of [...campaigns, untagged, free]) b.detail = finishDetail(details.get(b) || newDetail())
   for (const c of campaigns) {
     c.site.revenue = round2(c.site.revenue)
     c.costPerOrder = c.site.orders ? round2(c.spend / c.site.orders) : null
     c.roas = c.spend ? round2(c.site.revenue / c.spend) : null
   }
   untagged.site.revenue = round2(untagged.site.revenue)
+  free.site.revenue = round2(free.site.revenue)
   campaigns.sort((a, b) => b.spend - a.spend || Number(b.active) - Number(a.active))
   const sum = (k) => round2(campaigns.reduce((t, c) => t + c[k], 0))
   const siteSum = (k) => round2([...campaigns, untagged].reduce((t, c) => t + c.site[k], 0))
@@ -136,7 +202,9 @@ export function buildGoogleReport(google, site) {
   totals.costPerOrder = totals.orders ? round2(totals.spend / totals.orders) : null
   totals.roas = totals.spend ? round2(totals.revenue / totals.spend) : null
   const hasUntagged = untagged.site.visits || untagged.site.leads || untagged.site.orders
-  return { campaigns, untagged: hasUntagged ? untagged : null, totals }
+  const hasFree = free.site.visits || free.site.leads || free.site.orders
+  // Totals, cost per order and ROAS are for the paid ads only; the free listings are shown on their own row.
+  return { campaigns, untagged: hasUntagged ? untagged : null, free: hasFree ? free : null, totals }
 }
 
 /** The panel's data for { from, to } (India dates). `refresh` skips the 5-minute cache. */

@@ -134,7 +134,7 @@ function renderPdf(m) {
       cell(4, money(l.rate))
       cell(5, 'Bags', { align: 'left' })
     }
-    cell(7, money(l.amount), { bold: true })
+    cell(7, l.amount < 0 ? '(-)' + money(-l.amount) : money(l.amount), { bold: true })
     y = rowBottom + 5
   }
   if (m.taxRows.length || m.discount) {

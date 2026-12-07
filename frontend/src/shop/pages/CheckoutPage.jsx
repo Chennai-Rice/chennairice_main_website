@@ -8,6 +8,7 @@ import { currentAttribution } from "../../services/attribution.js";
 import { trackEvent } from "../../services/events.js";
 import { recordJourney, endJourney, journeyItems, journeyValue } from "../../services/journey.js";
 import { formatRupees } from "../utils/format.js";
+import { linePrice, dealSaving } from "../utils/deal.js";
 import usePageMeta from "../hooks/usePageMeta.js";
 import PaymentReceipt from "../components/PaymentReceipt.jsx";
 import DeliveryChoice from "../components/DeliveryChoice.jsx";
@@ -19,6 +20,10 @@ import ReferralShare from "../components/ReferralShare.jsx";
 
 // The discount code for this visit (sessionStorage): typed here, or filled in by Spin & Win or a referral.
 export const DISCOUNT_CODE_KEY = "cr.checkout.code";
+// Offers at checkout (owner, 4 Dec 2026): off. No code box, no Spin & Win wheel, and no code or own offer
+// (Spin & Win prize, referral reward, referral link) is sent, so nothing is taken off and nothing is shown.
+// Set true to bring them all back.
+const CHECKOUT_OFFERS = false;
 function readDiscountCode() {
   try { return window.sessionStorage.getItem(DISCOUNT_CODE_KEY) || ""; } catch { return ""; }
 }
@@ -135,13 +140,14 @@ export default function CheckoutPage() {
     setDeliveryChoiceState(method);
     try { window.sessionStorage.setItem(DELIVERY_CHOICE_KEY, method); } catch { /* private mode: kept for this page only */ }
   }, []);
-  const [discountCode, setDiscountCodeState] = useState(readDiscountCode);
+  const [savedCode, setDiscountCodeState] = useState(readDiscountCode);
+  const discountCode = CHECKOUT_OFFERS ? savedCode : "";
   const setDiscountCode = useCallback((code) => { setDiscountCodeState(code); saveDiscountCode(code); }, []);
   // The customer's own offer (Spin & Win prize, referral reward) is used by itself once the mobile number is
   // typed; "Remove" turns that off for this number (a new number starts with it on again).
   const mobile10 = String(form.phone).replace(/\D/g, "").slice(-10);
   const [skipAutoFor, setSkipAutoFor] = useState("");
-  const skipAutoOffer = Boolean(mobile10) && skipAutoFor === mobile10;
+  const skipAutoOffer = !CHECKOUT_OFFERS || (Boolean(mobile10) && skipAutoFor === mobile10);
   // Bumped after a spin at checkout, so the quote is asked again and the new prize applies.
   const [quoteRefresh, setQuoteRefresh] = useState(0);
   const {
@@ -247,8 +253,8 @@ export default function CheckoutPage() {
           for (const k of ["name", "email", "phone", "addressLine1", "addressLine2", "city", "state", "pincode"]) if (c[k]) next[k] = c[k];
           return next;
         });
-        if (body.code) setDiscountCode(body.code);
-        setResumeNote(body.code ? `Welcome back! Your cart is ready, and code ${body.code} is applied.` : "Welcome back! Your cart and details are ready. Just check and press Pay.");
+        if (body.code && CHECKOUT_OFFERS) setDiscountCode(body.code);
+        setResumeNote(body.code && CHECKOUT_OFFERS ? `Welcome back! Your cart is ready, and code ${body.code} is applied.` : "Welcome back! Your cart and details are ready. Just check and press Pay.");
       })
       .catch(() => {})
       .finally(() => { if (!gone) navigate(location.pathname, { replace: true }); });
@@ -357,9 +363,18 @@ export default function CheckoutPage() {
   }, [form.name, form.phone, form.email, form.city, form.state, form.pincode, status, isEmpty]);
 
   const lines = useMemo(
-    () => items.map((item) => ({ ...item, lineTotal: item.price * item.qty })),
+    () => items.map((item) => ({
+      ...item,
+      lineTotal: linePrice(item.price, item.qty, item.deal),
+      fullPrice: Number(item.price) * Number(item.qty),
+      dealOff: dealSaving(item.deal, item.qty),
+    })),
     [items]
   );
+  // Summary (owner, 4 Dec 2026): items at the normal price, then each pack offer as its own "−₹50" line.
+  const dealOff = lines.reduce((t, l) => t + l.dealOff, 0);
+  const offerLines = lines.filter((l) => l.dealOff > 0);
+  const saved = dealOff + (discount?.amount > 0 ? discount.amount : 0);
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -552,7 +567,7 @@ export default function CheckoutPage() {
                 <strong>Chennai Rice delivery:</strong> our own team will bring your order. We will call before we come.
               </p>
             )}
-            {confirmed.referralCode && <ReferralShare code={confirmed.referralCode} compact />}
+            {CHECKOUT_OFFERS && confirmed.referralCode && <ReferralShare code={confirmed.referralCode} compact />}
             <p>
               Keep your order number safe — quote it if you need to ask us anything about this
               order.
@@ -653,7 +668,7 @@ export default function CheckoutPage() {
                       (it was on every checkout, audit 25 Nov 2026). */}
                   {!errors.phone && (
                     <span className="field-hint">
-                      {discount?.source === "spin" || pendingOffer?.source === "spin"
+                      {CHECKOUT_OFFERS && (discount?.source === "spin" || pendingOffer?.source === "spin")
                         ? "Your Spin & Win prize applies by itself for this number."
                         : "We send your order updates to this number."}
                     </span>
@@ -791,7 +806,7 @@ export default function CheckoutPage() {
                       {line.name}
                       {line.qty > 1 && <span className="checkout-line-qty"> × {line.qty}</span>}
                     </span>
-                    <span className="checkout-line-price">{formatRupees(line.lineTotal)}</span>
+                    <span className="checkout-line-price">{formatRupees(line.fullPrice)}</span>
                   </li>
                 ))}
               </ul>
@@ -799,8 +814,17 @@ export default function CheckoutPage() {
               <dl className="summary-rows">
                 <div className="summary-row">
                   <dt>Subtotal</dt>
-                  <dd>{formatRupees(subtotal)}</dd>
+                  <dd>{formatRupees(subtotal == null ? subtotal : Number(subtotal) + dealOff)}</dd>
                 </div>
+                {offerLines.map((l) => (
+                  <div key={l.id} className="summary-row discount-row summary-offer">
+                    <dt>
+                      Offer{offerLines.length > 1 ? ` (${l.name})` : ""}{" "}
+                      <span className="discount-code-chip">Buy {l.deal.qty}, save {formatRupees(l.deal.save)}</span>
+                    </dt>
+                    <dd>−{formatRupees(l.dealOff)}</dd>
+                  </div>
+                ))}
                 <div className="summary-row">
                   <dt>Packs</dt>
                   <dd>{count}</dd>
@@ -812,15 +836,15 @@ export default function CheckoutPage() {
                   </dt>
                   <dd>{shipping == null ? (hasPin ? "—" : "Enter PIN code") : formatRupees(shipping)}</dd>
                 </div>
-                <CheckoutSpin
+                {CHECKOUT_OFFERS && <CheckoutSpin
                   available={checkoutSpin && !discountCode && !busy}
                   phone={form.phone}
                   name={form.name}
                   subtotal={subtotal}
                   onWon={() => { setSkipAutoFor(""); setQuoteRefresh((n) => n + 1); }}
                   disabled={busy}
-                />
-                <DiscountCode
+                />}
+                {CHECKOUT_OFFERS && <DiscountCode
                   applied={discountCode}
                   discount={discount}
                   error={discountError}
@@ -836,18 +860,18 @@ export default function CheckoutPage() {
                   }}
                   onRestoreAuto={() => setSkipAutoFor("")}
                   disabled={busy}
-                />
+                />}
                 <div className="summary-row summary-row--total">
                   <dt>Total</dt>
                   <dd>
-                    {discount?.amount > 0 && <s className="summary-was">{formatRupees(total + discount.amount)}</s>}
+                    {saved > 0 && total != null && <s className="summary-was">{formatRupees(total + saved)}</s>}
                     {formatRupees(total)}
                   </dd>
                 </div>
-                {discount?.amount > 0 && (
+                {saved > 0 && (
                   <div className="summary-row summary-saving">
                     <dt>You save</dt>
-                    <dd>{formatRupees(discount.amount)}</dd>
+                    <dd>{formatRupees(saved)}</dd>
                   </div>
                 )}
               </dl>

@@ -1,0 +1,155 @@
+/* A pack's offer: free delivery and the multi-bag deal (Dec 2026). */
+.pack-offer {
+  margin: 14px 0 4px;
+  padding: 12px 14px;
+  border: 1px dashed #c08a2d;
+  border-radius: 12px;
+  background: #fff8e8;
+  color: #3b2a20;
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+.pack-offer p { margin: 0; }
+.pack-offer-head { font-weight: 600; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pack-offer-badge {
+  background: #7a1d2b; color: #fff; border-radius: 999px; padding: 2px 10px;
+  font-size: 0.75rem; letter-spacing: 0.06em; text-transform: uppercase;
+}
+.pack-offer-sum { margin-top: 6px !important; }
+.pack-offer-sum s { color: #8a7666; }
+.pack-offer-sum strong { color: #7a1d2b; font-size: 1.05rem; }
+.pack-offer-save {
+  display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 999px;
+  background: #e3f3e7; color: #23663a; font-weight: 700; font-size: 0.82rem;
+}
+
+/* The cart line: the full price struck through above the offer price. */
+.cart-item-was { display: block; font-size: 0.85rem; color: #8a7666; font-family: var(--font-body, inherit); }
+
+/* The deal in a cart line (DealNudge.jsx), quick-commerce style like the strip on the cart bar: a slim card,
+   amber while a bag short (track 1 of 2), green once the set is in. GSAP drives the motion. */
+.deal-nudge.dn {
+  position: relative; overflow: hidden;
+  margin: 0; padding: 9px 12px 8px; border-radius: 12px;
+  background: linear-gradient(180deg, #fff6e2, #ffe8b5);
+  border: 1px solid #efc66b;
+  color: #3b2a20; font-size: 0.86rem; line-height: 1.3;
+  transition: background 0.4s ease, border-color 0.4s ease;
+  will-change: transform;
+}
+.cart-item > .deal-nudge { flex: 1 1 100%; }
+/* A soft shine that sweeps across while it waits for the tap. */
+.dn:not(.dn--won)::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.55) 50%, transparent 65%);
+  transform: translateX(-100%); animation: dn-shine 3.2s ease-in-out 1s infinite;
+}
+@keyframes dn-shine { 0% { transform: translateX(-100%); } 45%, 100% { transform: translateX(100%); } }
+.dn-row { display: flex; align-items: center; gap: 10px; }
+.dn-text { flex: 1; min-width: 0; margin: 0; }
+.dn-text strong { color: #7a1d2b; font-weight: 800; }
+.dn-sub { color: #6b5545; font-weight: 500; }
+.dn-add {
+  position: relative; z-index: 1;
+  flex: 0 0 auto; display: inline-flex; align-items: center; gap: 4px;
+  min-height: 30px; padding: 0 14px;
+  border: 1.5px solid #7a1d2b; border-radius: 9px;
+  background: #fff; color: #7a1d2b;
+  font: inherit; font-weight: 800; font-size: 0.8rem; letter-spacing: 0.02em;
+  cursor: pointer; box-shadow: 0 2px 0 #7a1d2b;
+}
+.dn-add span { font-size: 1rem; line-height: 1; }
+.dn-add:hover { background: #fff8ef; }
+.dn-add:active { box-shadow: none; transform: translateY(2px); }
+.dn-track {
+  position: relative; height: 4px; margin-top: 8px;
+  border-radius: 999px; background: rgba(122, 29, 43, 0.14); overflow: hidden;
+}
+.dn-fill {
+  position: absolute; inset: 0; border-radius: inherit;
+  background: linear-gradient(90deg, #c08a2d, #7a1d2b);
+  transform-origin: 0 50%; transform: scaleX(0);
+}
+.dn-count { display: block; margin-top: 3px; text-align: right; font-size: 0.68rem; color: #8a6d4f; }
+
+/* Won: green, the tick and the saving. */
+.deal-nudge.dn--won { background: linear-gradient(180deg, #ebf8ee, #cdeed7); border-color: #8fd0a4; color: #1f5c33; }
+.dn--won .dn-fill { background: linear-gradient(90deg, #4caf6d, #23663a); }
+.dn--won .dn-text strong { color: #1f5c33; }
+.dn--won .dn-sub { color: #2f6b43; }
+.dn--won .dn-count { color: #2f6b43; }
+.dn--won .dn-msg { display: flex; align-items: center; gap: 8px; }
+.dn-tick {
+  flex: 0 0 auto; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%;
+  background: #23663a; color: #fff; font-size: 0.7rem; font-weight: 800;
+}
+
+@media (max-width: 480px) {
+  .deal-nudge.dn { font-size: 0.8rem; padding: 8px 10px 7px; }
+  .dn-add { min-height: 28px; padding: 0 11px; font-size: 0.76rem; }
+}
+@media (prefers-reduced-motion: reduce) { .dn:not(.dn--won)::after { animation: none; display: none; } }
+
+.checkout-bar-saved { color: #ffe7a8; font-weight: 600; }
+
+/* The product card's one-line version. */
+.pack-offer--compact {
+  margin: 8px 0 0; padding: 0; border: 0; background: none;
+  display: flex; flex-wrap: wrap; gap: 4px; font-size: 0.74rem; line-height: 1.3;
+}
+.pack-offer--compact span { border-radius: 8px; padding: 3px 8px; font-weight: 600; }
+/* One line, two chips, each its own gradient (owner, 3 Dec 2026). */
+.pack-offer--compact .pack-offer-line {
+  display: inline-flex; flex-wrap: wrap; align-items: center; gap: 3px; max-width: 100%; white-space: nowrap; margin-left: -3px; padding: 0 !important; background: none !important; border-radius: 0;
+  font-size: clamp(0.54rem, 2.4vw, 0.74rem);
+}
+.pack-offer--compact .pack-offer-line > span { padding: 2px 5px; border-radius: 6px; font-weight: 700; letter-spacing: -0.01em; }
+.pack-offer--compact .pack-offer-line > .pack-offer-free { background: linear-gradient(135deg, #e6f6ea, #c8ecd3); color: #1f5c33; box-shadow: inset 0 0 0 1px #b2e0c0; }
+.pack-offer--compact .pack-offer-line > .pack-offer-deal { background: linear-gradient(135deg, #fff4dc, #ffdf9e); color: #7a1d2b; box-shadow: inset 0 0 0 1px #efc66b; }
+.pack-offer-free { background: #e3f3e7; color: #23663a; }
+.pack-offer-deal { background: #fff1d6; color: #7a1d2b; }
+
+/* The product page's "Available offers" (owner, 4 Dec 2026): minimal, like Flipkart / Amazon. A white card under the
+   price, one row per offer with a green line icon; GSAP (PackOffer.jsx) adds the gentle motion. */
+.po {
+  margin: 4px 0 16px; padding: 11px 14px 4px; border-radius: 10px;
+  background: #fff; border: 1px solid #ece1cf; box-shadow: 0 1px 2px rgba(59, 42, 32, 0.04);
+  color: #3b2a20; max-width: 500px;
+}
+.po p { margin: 0; }
+.po .po-heading {
+  margin: 0 0 2px; font-family: inherit; font-size: 0.86rem; font-weight: 700; letter-spacing: 0; color: #2b1d16;
+}
+.po-list { list-style: none; margin: 0; padding: 0; }
+.po-row {
+  display: flex; align-items: flex-start; gap: 8px; padding: 7px 8px; margin: 0 -8px; border-radius: 8px;
+}
+.po-row + .po-row { border-top: 1px solid #f3ece0; border-radius: 0 0 8px 8px; }
+.po-icon { flex: none; margin-top: 1px; width: 16px; height: 16px; color: #388e3c; }
+.po-nowrap { white-space: nowrap; }
+.po-text { flex: 1 1 auto; min-width: 0; }
+.po-line { font-size: 0.82rem; line-height: 1.45; color: #4a3a2e; }
+.po-line strong { color: #2b1d16; font-weight: 700; }
+.po-line s { color: #9a8a7c; font-size: 0.78rem; margin-left: 2px; }
+.po-muted { color: #7a6a5c; }
+.po .po-pick {
+  flex: none; appearance: none; background: none; border: 0; padding: 2px 0; margin-top: 1px; cursor: pointer;
+  font: inherit; font-size: 0.8rem; font-weight: 700; color: #7a1d2b; white-space: nowrap;
+  text-decoration: underline; text-decoration-color: rgba(122, 29, 43, 0.35); text-underline-offset: 3px;
+}
+.po .po-pick:hover { text-decoration-color: currentColor; }
+.po .po-pick:focus-visible { outline: 2px solid #c08a2d; outline-offset: 3px; border-radius: 4px; }
+.po .po-pick:disabled { opacity: 0.5; cursor: default; }
+.po-applied {
+  flex: none; display: inline-flex; align-items: center; gap: 5px; margin-top: 1px; white-space: nowrap;
+  font-size: 0.8rem; font-weight: 700; color: #2e7d32;
+}
+.po-check {
+  display: grid; place-items: center; width: 14px; height: 14px; border-radius: 50%; background: #2e7d32; color: #fff;
+}
+@media (max-width: 480px) {
+  .po { padding: 10px 12px 3px; max-width: none; }
+  .po-row { flex-wrap: wrap; gap: 8px 10px; }
+  .po-text { flex: 1 1 0; }
+  .po .po-pick, .po-applied { flex-basis: 100%; margin-left: 24px; justify-content: flex-start; text-align: left; }
+}

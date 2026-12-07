@@ -299,6 +299,53 @@
 .pdp-gallery-thumbs {
   margin-top: var(--s-3);
 }
+/* One slide per photo; on a computer only the chosen one shows (phones swipe: see the 899px block). */
+.pdp-gallery-slide:not(.is-active) { display: none; }
+.pdp-gallery-dots {
+  display: none;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+.pdp-gallery-dot {
+  width: 7px;
+  height: 7px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(43, 27, 22, 0.22);
+  cursor: pointer;
+  transition: background 0.2s ease, transform 0.2s ease;
+}
+.pdp-gallery-dot.is-active { background: var(--maroon-600); transform: scale(1.15); }
+/* Computers: round left / right arrows on the photo's edges (hidden on phones, which swipe). */
+.pdp-gallery-stage { position: relative; }
+.pdp-gallery-arrow {
+  position: absolute;
+  top: 50%;
+  z-index: 3;
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid #ece1cf;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--maroon-600);
+  box-shadow: 0 4px 14px rgba(43, 27, 22, 0.14);
+  cursor: pointer;
+  transform: translateY(-50%);
+  transition: background 0.2s ease, color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+}
+.pdp-gallery-arrow--prev { left: 8px; }
+.pdp-gallery-arrow--next { right: 8px; }
+.pdp-gallery-arrow:hover { background: var(--maroon-600); color: #fff; box-shadow: 0 6px 18px rgba(43, 27, 22, 0.22); }
+.pdp-gallery-arrow:active { transform: translateY(-50%) scale(0.94); }
+.pdp-gallery-arrow:focus-visible { outline: 2px solid var(--maroon-600); outline-offset: 2px; }
+@media (max-width: 899px) {
+  .pdp-gallery-arrow { display: none; }
+}
 .pdp-gallery-thumb-track {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -1562,6 +1609,37 @@ ol.pdp-journey-track { list-style: none; margin: 0; padding: 0; }
     margin: 0 auto;
   }
   .pdp-gallery-main img { max-width: 88%; max-height: 92%; }
+  /* Phones (owner, 5 Dec 2026): the pack in the centre of the screen on every product. The base rule's margin: 0
+     was winning over margin: 0 auto above, leaving the pack at the left, so the slide itself centres it. */
+  .pdp-gallery .pdp-gallery-slide.is-active { display: flex; justify-content: center; }
+  .pdp-gallery .pdp-gallery-main { margin-left: auto; margin-right: auto; }
+  /* Several photos (4 Dec 2026): swipe sideways, dots underneath, no thumbnails. Each slide is the full
+     width; the photo inside keeps its usual size, so the buy block still starts on the first screen. */
+  .pdp-gallery.has-many { display: block; }
+  .pdp-gallery.has-many .pdp-gallery-track {
+    display: flex;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    /* Room above and below so the swipe area does not clip the mascot's bubble or the pack's shadow. */
+    padding: 28px 0 24px;
+    margin: -28px 0 -24px;
+  }
+  .pdp-gallery.has-many .pdp-gallery-track::-webkit-scrollbar { display: none; }
+  .pdp-gallery.has-many .pdp-gallery-slide {
+    display: flex;
+    flex: 0 0 100%;
+    justify-content: center;
+    scroll-snap-align: center;
+    scroll-snap-stop: always;
+  }
+  /* Inside the swipe area the browser drew the pack's drop shadow as a pale box (owner, 4 Dec 2026): no shadow here. */
+  .pdp-gallery.has-many .pdp-gallery-main img:not(.pdp-peek-mascot) { filter: none; }
+  .pdp-gallery.has-many .pdp-gallery-thumbs { display: none; }
+  /* Above the swipe area's bottom room (it overlaps the dots), so a tap on a dot lands. */
+  .pdp-gallery.has-many .pdp-gallery-dots { display: flex; position: relative; z-index: 2; }
   .pdp-info > * { order: 5; }
   .pdp-info > .pdp-title { order: 1; margin-top: 0; }
   .pdp-info > .pdp-price-hero { order: 2; }
@@ -1779,3 +1857,9 @@ ol.pdp-journey-track { list-style: none; margin: 0; padding: 0; }
 .pdp-review .pdp-review-text.is-clamped { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; line-clamp: 5; overflow: hidden; }
 .pdp-review-more { margin: 6px 0 0; padding: 0; border: 0; background: none; color: #7a1d2b; font: inherit; font-size: 0.92rem; font-weight: 600; text-decoration: underline; cursor: pointer; }
 .pdp-review-more:hover, .pdp-review-more:focus-visible { color: #5f141f; }
+
+/* Buy Now and Add to Cart swap sizes (owner, 4 Dec 2026): Buy Now takes the larger button, Add to Cart the smaller
+   one; on wide screens both keep the same width. */
+.pdp-cta-row .pdp-add-btn { padding-top: 12px; padding-bottom: 12px; font-size: 11px; }
+.pdp-cta-row .pdp-buy-btn { padding-top: 14px; padding-bottom: 14px; font-size: 12px; }
+@media (min-width: 721px) { .pdp-cta-row .pdp-buy-btn { min-width: 12rem; justify-content: center; } }

@@ -152,6 +152,13 @@ export function captureAttribution() {
     keepMetaClick(url.searchParams.get('fbclid'))
   }
   if (url.searchParams.get('gclid') || url.searchParams.get('gbraid') || url.searchParams.get('wbraid')) a.gclid = true
+  // Google Ads adds its campaign ID to every ad click (gad_campaignid, with gad_source): the campaign is known
+  // even when the ad link has no utm_campaign, and the Analyst's Google Ads panel matches it by ID (5 Dec 2026).
+  const gadCampaign = (url.searchParams.get('gad_campaignid') || '').replace(/\D/g, '').slice(0, 20)
+  if (gadCampaign) {
+    a.gclid = true
+    if (!a.utm_campaign) a.utm_campaign = gadCampaign
+  }
   // Google Merchant Center adds srsltid to its product links (Shopping tab, free listings): Google Shopping.
   if (url.searchParams.get('srsltid')) a.srsltid = true
   keepGoogleClick(url)

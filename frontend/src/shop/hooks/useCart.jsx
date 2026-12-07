@@ -3,6 +3,7 @@ import { trackAddToCart } from "../../services/events.js";
 import { trackMetaEvent } from "../../services/metaPixel.js";
 import { trackGoogleEcommerce, gaItem, splitLineId } from "../../services/googleAnalytics.js";
 import { recordJourney, journeyItems, journeyValue } from "../../services/journey.js";
+import { linePrice } from "../utils/deal.js";
 
 /**
  * The cart, ported from js/cart-store.js.
@@ -92,6 +93,8 @@ export function CartProvider({ children }) {
           price: product.price,
           image: product.image,
           ...(product.packKg != null ? { packKg: product.packKg } : {}),
+          ...(product.deal ? { deal: product.deal } : {}),
+          ...(product.freeDelivery ? { freeDelivery: true } : {}),
           qty: 1
         }
       ];
@@ -121,9 +124,11 @@ export function CartProvider({ children }) {
         const l = byId.get(item.id)
         if (!l) return item
         const packKg = item.packKg ?? l.packKg
-        if (l.unitPrice === item.price && packKg === item.packKg) return item
+        // The multi-bag deal follows the server too (started or ended since the pack was added).
+        const deal = l.deal || null
+        if (l.unitPrice === item.price && packKg === item.packKg && JSON.stringify(deal) === JSON.stringify(item.deal || null)) return item
         changed = true
-        return { ...item, price: l.unitPrice, packKg }
+        return { ...item, price: l.unitPrice, packKg, deal }
       })
       return changed ? next : current
     })
@@ -142,7 +147,7 @@ export function CartProvider({ children }) {
 
   const value = useMemo(() => {
     const count = items.reduce((total, item) => total + item.qty, 0);
-    const subtotal = items.reduce((total, item) => total + item.price * item.qty, 0);
+    const subtotal = items.reduce((total, item) => total + linePrice(item.price, item.qty, item.deal), 0);
     const lastAdded = items.find((item) => item.id === lastAddedId) || items[items.length - 1] || null;
     return { items, count, subtotal, lastAdded, add, setQty, remove, clear, replace, syncPrices };
   }, [items, lastAddedId, add, setQty, remove, clear, replace, syncPrices]);

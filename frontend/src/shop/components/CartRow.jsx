@@ -1,9 +1,13 @@
 import React from "react";
 import { useCart } from "../hooks/useCart.jsx";
 import { formatRupees } from "../utils/format.js";
+import { dealSaving, linePrice } from "../utils/deal.js";
+import DealNudge from "./DealNudge.jsx";
+import "./packoffer.css";
 
 export default function CartRow({ item }) {
   const { setQty, remove } = useCart();
+  const saving = dealSaving(item.deal, item.qty);
 
   return (
     <li className="cart-item">
@@ -43,11 +47,17 @@ export default function CartRow({ item }) {
           </button>
         </div>
 
-        <p className="cart-item-total">{formatRupees(item.price * item.qty)}</p>
+        <p className="cart-item-total">
+          {saving > 0 && <s className="cart-item-was">{formatRupees(item.price * item.qty)}</s>}
+          {formatRupees(linePrice(item.price, item.qty, item.deal))}
+        </p>
         <button className="remove-btn" type="button" onClick={() => remove(item.id)}>
           Remove
         </button>
       </div>
+
+      {/* The multi-bag deal: "Add 1 more bag and save ₹50" with a one-tap add, or "offer applied". */}
+      <DealNudge item={item} />
     </li>
   );
 }

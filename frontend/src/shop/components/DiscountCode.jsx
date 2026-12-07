@@ -12,6 +12,7 @@ import "./discountcode.css";
 const validTill = (d) => (d ? new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" }) : "");
 // The server's "Enter your mobile number above to use this code.": not an error before the number is typed.
 const NEEDS_PHONE = /mobile number above/i;
+const SHOW_CODE_BOX = false;
 
 export default function DiscountCode({
   applied, discount, error, checking, onApply, onRemove, disabled,
@@ -72,6 +73,10 @@ export default function DiscountCode({
       <button type="button" className="discount-remove" onClick={onRestoreAuto} disabled={disabled}>Use it again</button>
     </p>
   ) : null;
+
+  // The box for typing a code is hidden (owner, 4 Dec 2026). Codes that arrive by themselves still work:
+  // Spin & Win prizes, referral rewards and referral links (shown above). Set SHOW_CODE_BOX to bring it back.
+  if (!SHOW_CODE_BOX && !applied) return offerNote ? <div className="discount-open">{offerNote}</div> : null;
 
   if (!open) {
     return (

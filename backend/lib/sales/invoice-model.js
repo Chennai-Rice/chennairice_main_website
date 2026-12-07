@@ -11,7 +11,51 @@
 // Amounts are in paise. The rate shown per bag is the taxable value (price
 // less the GST inside it), as on the company's invoices.
 import { isSameState } from './util.js'
-import { shippingTax } from './tax.js'
+import { shippingTax, splitInclusive } from './tax.js'
+import { dealFor, dealSavingPaise } from './deals.js'
+
+// Deal orders exist from the 4 Dec 2026 Pay fix on; older orders never had a deal, so they print as stored.
+const DEALS_FROM = Date.parse('2026-12-04T00:00:00+05:30')
+const formatRs = (paise) => (Number(paise) / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+
+/**
+ * The order's item rows as invoice lines: rows of the same pack merged (a deal line is stored as several rows),
+ * and for a deal line its total before the offer (fullTotal) and the deal. Other rows pass through unchanged.
+ */
+export function mergeDealRows(items, order = {}) {
+  const when = Date.parse(order.placed_at || order.created_at || '') || 0
+  const groups = []
+  const byKey = new Map()
+  for (const i of items) {
+    const d = when >= DEALS_FROM ? dealFor(i.sku) : null
+    const row = {
+      product_name: i.product_name, pack_kg: i.pack_kg, sku: i.sku, hsn_code: i.hsn_code, rateBp: i.tax_rate_bp,
+      quantity: Number(i.quantity), total: Number(i.line_total_paise ?? (Number(i.taxable_paise) + Number(i.cgst_paise) + Number(i.sgst_paise) + Number(i.igst_paise))),
+      taxable: Number(i.taxable_paise), cgst: Number(i.cgst_paise), sgst: Number(i.sgst_paise), igst: Number(i.igst_paise),
+      minUnit: Number(i.unit_price_paise),
+    }
+    const key = d ? `${i.sku}|${i.pack_kg}|${i.tax_rate_bp}` : null
+    const g = key && byKey.get(key)
+    if (g) {
+      for (const k of ['quantity', 'total', 'taxable', 'cgst', 'sgst', 'igst']) g[k] += row[k]
+      g.minUnit = Math.min(g.minUnit, row.minUnit)
+    } else {
+      groups.push(row)
+      if (key) byKey.set(key, row)
+    }
+  }
+  for (const g of groups) {
+    const d = when >= DEALS_FROM ? dealFor(g.sku) : null
+    const saving = d ? dealSavingPaise(g.sku, g.quantity) : 0
+    const fullTotal = g.total + saving
+    // Only when the rows really carry the offer: the full price per bag is whole paise and some bag is below it.
+    if (saving > 0 && fullTotal % g.quantity === 0 && g.minUnit < fullTotal / g.quantity) {
+      g.deal = d
+      g.fullTotal = fullTotal
+    }
+  }
+  return groups
+}
 
 // Printed when an invoice was issued before these details were stored with it.
 export const COMPANY = {
@@ -93,23 +137,40 @@ export function invoiceModel({ order, items, invoice, shipments = [], payments =
     email: order.contact_email,
   }
 
-  const lines = items.map((i, n) => ({
-    sl: n + 1,
-    description: `${i.product_name} - ${Number(i.pack_kg)}Kg.`,
-    sku: i.sku,
-    hsn: i.hsn_code,
-    bags: i.quantity,
-    kgs: Number(i.pack_kg) * i.quantity,
-    rate: Number(i.taxable_paise) / i.quantity,
-    amount: Number(i.taxable_paise),
-    rateBp: i.tax_rate_bp,
-    cgst: Number(i.cgst_paise), sgst: Number(i.sgst_paise), igst: Number(i.igst_paise),
-  }))
+  // A pack deal (Buy 2, save ₹50) is stored as rows at the deal price per bag (deals.js orderItemRows). On the
+  // invoice (owner, 5 Dec 2026) the pack prints once at its normal rate, with the offer as its own line under it:
+  // "Less : Offer - Buy 2, save Rs 50" taking the offer's taxable value off. GST stays on the price after the offer.
+  const lines = []
+  for (const g of mergeDealRows(items, order)) {
+    const qty = g.quantity
+    const net = { taxable: g.taxable, cgst: g.cgst, sgst: g.sgst, igst: g.igst }
+    const gross = g.deal ? splitInclusive(g.fullTotal, g.rateBp, intra).taxable : net.taxable
+    lines.push({
+      sl: lines.filter((l) => !l.offer).length + 1,
+      description: `${g.product_name} - ${Number(g.pack_kg)}Kg.`,
+      sku: g.sku,
+      hsn: g.hsn_code,
+      bags: qty,
+      kgs: Number(g.pack_kg) * qty,
+      rate: gross / qty,
+      amount: gross,
+      rateBp: g.rateBp,
+      ...net,
+    })
+    if (g.deal && gross > net.taxable) {
+      lines.push({
+        sl: '', offer: true,
+        description: `Less : Offer - Buy ${g.deal.qty}, save Rs ${g.deal.offPaise / 100} (Rs ${formatRs(g.fullTotal - g.total)} incl. GST)`,
+        sku: null, hsn: g.hsn_code, bags: null, kgs: null, rate: null,
+        amount: net.taxable - gross, rateBp: g.rateBp, cgst: 0, sgst: 0, igst: 0,
+      })
+    }
+  }
   const ship = shippingTax(order)
   if (Number(order.shipping_paise)) {
     const taxable = ship.rateBp ? ship.taxable : Number(order.shipping_paise)
     lines.push({
-      sl: lines.length + 1, description: 'Delivery Charges', hsn: '', bags: null, kgs: null, rate: null,
+      sl: lines.filter((l) => !l.offer).length + 1, description: 'Delivery Charges', hsn: '', bags: null, kgs: null, rate: null,
       amount: taxable, rateBp: ship.rateBp, cgst: ship.cgst, sgst: ship.sgst, igst: ship.igst,
     })
   }

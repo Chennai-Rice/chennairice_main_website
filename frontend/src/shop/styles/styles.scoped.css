@@ -641,8 +641,9 @@
   color: var(--cream-50);
 }
 
+/* The price follows the pack sizes straight away; spare height in a row sits above the buttons, so they line up at the foot. */
 .shop-scope .card-foot {
-  margin-top: auto;
+  flex: 1 0 auto;
   padding-top: var(--s-4);
   display: flex;
   flex-direction: column;
@@ -650,6 +651,7 @@
 }
 
 .shop-scope .card-actions {
+  margin-top: auto;
   display: flex;
   gap: var(--s-2);
 }
@@ -2762,7 +2764,8 @@
   .shop-scope .pack-size-group { margin-top: 6px; gap: 4px; flex-wrap: wrap; }
   .shop-scope .pack-size-pill { padding: 5px 2px; font-size: 0.72rem; min-width: 2.6rem; }
 
-  .shop-scope .card-foot { padding-top: 8px; gap: 8px; }
+  .shop-scope .card-foot { padding-top: 10px; gap: 10px; }
+  .shop-scope .card-desc { margin-bottom: 2px; }
   .shop-scope .price-mrp { display: block; margin: 0 0 1px; font-size: 0.75rem; }
   .shop-scope .price-amount { font-size: 1.2rem; }
   .shop-scope .price-unit { font-size: 0.72rem; }

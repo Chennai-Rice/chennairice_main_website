@@ -14,7 +14,8 @@
 import { tx, query } from '../db.js'
 import { createSessionWithFailover, getGateway } from '../gateways.js'
 import { priceCart, quoteShipping } from './catalog.js'
-import { deliveryTaxRateBp } from './tax.js'
+import { publicDeal, orderItemRows } from './deals.js'
+import { deliveryTaxRateBp, splitInclusive } from './tax.js'
 import { deliveryOptions, chooseDelivery } from './delivery.js'
 import { pinStateMismatch } from './regions.js'
 import { quoteDiscount, applyDiscount, cleanCode } from './discounts.js'
@@ -93,6 +94,7 @@ export async function quoteCart(body) {
     lines: priced.lines.map((l) => ({
       id: l.slug + '-' + l.packKg + 'kg', name: l.name, packKg: l.packKg, qty: l.quantity,
       unitPrice: toRupees(l.unitPricePaise), lineTotal: toRupees(l.lineTotalPaise),
+      deal: publicDeal(l.sku), dealSaving: toRupees(l.dealPaise || 0),
       delivery: l.deliveryPaise == null ? null : toRupees(l.deliveryPaise),
     })),
     subtotal: toRupees(priced.subtotalPaise),
@@ -268,14 +270,17 @@ export async function placeOrder(customer, items, rawAttribution = null, metaSig
     }
 
     for (const l of priced.lines) {
-      await db.query(
-        `insert into order_items (order_id, variant_id, product_name, sku, pack_kg, hsn_code, tax_rate_bp,
-                                  unit_price_paise, quantity, line_total_paise, taxable_paise,
-                                  cgst_paise, sgst_paise, igst_paise)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
-        [order.id, l.variantId, l.name, l.sku, l.packKg, l.hsnCode, l.taxRateBp, l.unitPricePaise,
-          l.quantity, l.lineTotalPaise, l.taxable, l.cgst, l.sgst, l.igst]
-      )
+      // A deal line (2 × ₹599 − ₹50) is stored as rows whose total = unit price × quantity (deals.js orderItemRows).
+      for (const r of orderItemRows(l, (paise) => splitInclusive(paise, l.taxRateBp, priced.intraState))) {
+        await db.query(
+          `insert into order_items (order_id, variant_id, product_name, sku, pack_kg, hsn_code, tax_rate_bp,
+                                    unit_price_paise, quantity, line_total_paise, taxable_paise,
+                                    cgst_paise, sgst_paise, igst_paise)
+           values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
+          [order.id, l.variantId, l.name, l.sku, l.packKg, l.hsnCode, l.taxRateBp, r.unitPricePaise,
+            r.quantity, r.lineTotalPaise, r.taxable, r.cgst, r.sgst, r.igst]
+        )
+      }
       await moveStock(db, { locationId: loc.id, variantId: l.variantId, type: 'reserve', reserved: l.quantity, orderId: order.id })
     }
 

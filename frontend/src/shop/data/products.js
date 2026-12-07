@@ -370,6 +370,8 @@ function mapSalesRows(products) {
           // Delivery charge for this pack by region ({ TN, SOUTH, NORTH, NE }),
           // added at checkout from the customer's PIN code.
           delivery: v.delivery || null,
+          // A multi-bag deal ({ qty: 2, save: 50 }: "Buy 2, save ₹50"), or null.
+          deal: v.deal || null,
           inStock: v.price != null && v.inStock,
         }))
         .sort((a, b) => a.kg - b.kg);

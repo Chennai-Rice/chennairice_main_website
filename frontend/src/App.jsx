@@ -37,7 +37,7 @@ const ContestPage = lazy(() => import('./shop/pages/ContestPage.jsx'))
 const FounderPage = lazy(() => import('./shop/pages/FounderPage.jsx'))
 const CartPage = lazy(() => import('./shop/pages/CartPage.jsx'))
 const CheckoutPage = lazy(() => import('./shop/pages/CheckoutPage.jsx'))
-const ReferPage = lazy(() => import('./shop/pages/ReferPage.jsx'))
+// const ReferPage = lazy(() => import('./shop/pages/ReferPage.jsx'))
 const ReviewPage = lazy(() => import('./shop/pages/ReviewPage.jsx'))
 const WishlistPage = lazy(() => import('./shop/pages/WishlistPage.jsx'))
 const InfrastructurePage = lazy(() => import('./pages/infrastructure/InfrastructurePage.jsx'))
@@ -281,7 +281,8 @@ export default function App() {
         ))}
         <Route path="/cart" element={<CartPage />} />
         {/* Refer a friend: a customer's code and rewards. */}
-        <Route path="/refer" element={<ReferPage />} />
+        {/* Hidden (owner, 4 Dec 2026: checkout offers are off): old links go to the products page. Was <ReferPage />. */}
+        <Route path="/refer" element={<Navigate to="/products" replace />} />
         <Route path="/review" element={<ReviewPage />} />
         <Route path="/reviews" element={<ReviewPage />} />
         {/* Checkout is built and working, but stays behind VITE_CHECKOUT_ENABLED

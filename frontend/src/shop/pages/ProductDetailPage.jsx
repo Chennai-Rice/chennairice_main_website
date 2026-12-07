@@ -11,6 +11,8 @@ import "../components/journeyroad.css";
 import RecipeTeaser, { photoFor } from "../components/RecipeTeaser.jsx";
 import RelatedProducts from "../components/RelatedProducts.jsx";
 import ProductReviews from "../components/ProductReviews.jsx";
+import PackOffer from "../components/PackOffer.jsx";
+import { linePrice, hasFreeDelivery } from "../utils/deal.js";
 import { packOffers, productReviews, reviewSchema, averageRating } from "../../productSchema.js";
 import BulkOrderCTA from "../components/BulkOrderCTA.jsx";
 import CheckoutBar from "../components/CheckoutBar.jsx";
@@ -26,6 +28,13 @@ import usePageMeta from "../hooks/usePageMeta.js";
 import { trackMetaEvent } from "../../services/metaPixel.js";
 import { trackGoogleEcommerce, gaItem } from "../../services/googleAnalytics.js";
 import { PRODUCT_SEO, productIdFromSlug, productName, productPath } from "../../seo.js";
+
+/**
+ * Back-of-pack photos (second slide on the product page), by product slug.
+ * Kitchidi's back photo taken off (owner, 4 Dec 2026). To bring it back, add:
+ *   "kitchidi-ponni-rice": { src: "/assets/shop/packs/kitchidi-ponni-rice-back.webp", alt: "Chennai Rice Kitchidi Ponni Rice, back of pack: cooking tips, nutrition facts and FSSAI licence" },
+ */
+const BACK_OF_PACK = {};
 import { whatsappOrderLink } from "../../components/ActionBar.jsx";
 import { FOOTER } from "../../data/content.js";
 import { flyToCart } from "../utils/flyToCart.js";
@@ -172,13 +181,16 @@ export default function ProductDetailPage() {
   const inCart = items.find((item) => item.id === `${product.id}-${selected.kg}kg`);
 
   // Just the pack photo: the grain / field / cooked-rice extras were removed (owner, Oct 2026).
-  const galleryImages = [{ src: product.image, alt: product.alt }];
+  // A back-of-pack photo where we have one (Kitchidi Ponni: cooking tips, nutrition, FSSAI; owner, 4 Dec 2026).
+  const galleryImages = [{ src: product.image, alt: product.alt }, ...(BACK_OF_PACK[product.id] ? [BACK_OF_PACK[product.id]] : [])];
 
   const cartProduct = {
     ...product,
     id: `${product.id}-${selected.kg}kg`,
     name: `${product.name} (${selected.kg} kg)`,
     price: selected.price,
+    deal: selected.deal || null,
+    freeDelivery: hasFreeDelivery(selected),
     // Carried so the cart can price against the size actually bought. Without
     // it CartRow fell back to a hardcoded "/ 10 kg" for every line, which
     // misstated the basis on the 5 kg, 25 kg and 26 kg packs.
@@ -197,7 +209,7 @@ export default function ProductDetailPage() {
     spawnRipple(event);
     // The bag picture flies down into the cart bar (not when "Buy now" is leaving the page anyway).
     if (event?.currentTarget?.classList?.contains("pdp-add-btn")) {
-      flyToCart(document.querySelector(".pdp-gallery-main img:not(.pdp-peek-mascot)"));
+      flyToCart(document.querySelector(".pdp-gallery-slide.is-active .pdp-gallery-main img:not(.pdp-peek-mascot)"));
     }
     for (let i = 0; i < qty; i += 1) add(cartProduct);
   };
@@ -295,7 +307,7 @@ export default function ProductDetailPage() {
                     </s>
                   )}
                   <span className="pdp-price">
-                    {soldOut && selected.price == null ? (product.offline ? "Price unavailable" : "Out of stock") : formatRupees(selected.price * (soldOut ? 1 : qty))}
+                    {soldOut && selected.price == null ? (product.offline ? "Price unavailable" : "Out of stock") : formatRupees(linePrice(selected.price, soldOut ? 1 : qty, selected.deal))}
                   </span>
                 </>
               ) : (
@@ -307,6 +319,13 @@ export default function ProductDetailPage() {
                 </>
               )}
             </div>
+            {showCardPrices && !soldOut && (
+              <PackOffer
+                size={selected}
+                qty={inCart ? inCart.qty : qty}
+                onPickQty={(n) => (inCart ? setCartQty(inCart.id, Math.max(n, inCart.qty)) : setQty((q) => Math.max(n, q)))}
+              />
+            )}
 
             <div className="pdp-divider" />
 
@@ -455,7 +474,7 @@ export default function ProductDetailPage() {
                 </option>
               ))}
             </select>
-            <strong>{selected.price != null ? formatRupees(selected.price * (inCart ? inCart.qty : qty)) : "—"}</strong>
+            <strong>{selected.price != null ? formatRupees(linePrice(selected.price, inCart ? inCart.qty : qty, selected.deal)) : "—"}</strong>
           </label>
           <button
             type="button"
