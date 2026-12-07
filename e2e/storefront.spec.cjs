@@ -556,3 +556,48 @@ test('MIS dashboard: Nearby parties searches a PIN code and lists every party ne
   const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
   expect(wide, info.project.name).toBeLessThanOrEqual(1)
 })
+
+// Dispatch: Order date filter (owner, 7 Dec 2026), as on the Orders page; the list and the pick list use the same dates.
+test('Dispatch: Order date filter sends the chosen dates to the list and the pick list', async ({ page, tracking }, info) => {
+  void tracking
+  const asked = []
+  const ist = (d) => new Date(Date.now() + 330 * 60000 + d * 86400000).toISOString().slice(0, 10)
+  await page.addInitScript(() => sessionStorage.setItem('cr.writer.token', JSON.stringify({ token: 'test', expiresAt: new Date(Date.now() + 3600e3).toISOString() })))
+  await page.route(/\/api\/admin\//, (r) => {
+    const url = new URL(r.request().url())
+    const p = url.pathname.replace('/api/admin', '')
+    if (p === '/me') return r.fulfill({ json: { email: 'warehouse@test', fullName: 'Warehouse person', role: 'warehouse', permissions: ['warehouse.view'] } })
+    if (p.startsWith('/warehouse/orders') || p.startsWith('/warehouse/pick-list')) {
+      asked.push({ path: p, from: url.searchParams.get('from'), to: url.searchParams.get('to') })
+      if (p.startsWith('/warehouse/pick-list')) return r.fulfill({ json: { lines: [] } })
+      return r.fulfill({ json: { orders: [], total: 0, counts: {}, tabCount: 0 } })
+    }
+    if (p === '/locations') return r.fulfill({ json: { locations: [] } })
+    return r.fulfill({ json: {} })
+  })
+  const appHtml = require('fs').readFileSync(require('path').join(__dirname, '..', 'dist', 'app.html'), 'utf8')
+  await page.route(/\/warehouse(\?|$)/, (r) => r.fulfill({ contentType: 'text/html', body: appHtml }))
+  await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.fulfill({ contentType: 'text/css', body: '' }))
+  // Straight to Dispatch (?view=dispatch): the Dashboard is not part of this test.
+  await page.goto('/warehouse?view=dispatch')
+  const date = page.getByLabel('Order date')
+  await expect(date).toBeVisible({ timeout: 15000 })
+  const last = () => asked.filter((a) => a.path.startsWith('/warehouse/orders')).at(-1)
+
+  await date.selectOption('today')
+  await expect.poll(() => last()).toMatchObject({ from: ist(0), to: ist(0) })
+
+  await date.selectOption('custom')
+  await page.getByLabel('From', { exact: true }).fill(ist(-5))
+  await page.getByLabel('To', { exact: true }).fill(ist(-2))
+  await expect.poll(() => last()).toMatchObject({ from: ist(-5), to: ist(-2) })
+
+  await page.getByRole('button', { name: 'Pick List' }).click()
+  await expect.poll(() => asked.filter((a) => a.path.startsWith('/warehouse/pick-list')).at(-1)).toMatchObject({ from: ist(-5), to: ist(-2) })
+
+  await date.selectOption('')
+  await expect.poll(() => last()).toMatchObject({ from: null, to: null })
+  // Nothing wider than the screen on a phone.
+  const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+  expect(wide, info.project.name).toBeLessThanOrEqual(1)
+})
