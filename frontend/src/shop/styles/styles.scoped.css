@@ -2917,3 +2917,22 @@
 .shop-scope .checkout-terms a:hover { color: #7a1f2b; }
 /* Product card: the saving against the MRP, from the real prices (Nov 2026). */
 .shop-scope .price-save { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: #e8f3ea; color: #2f7a46; font-size: 0.72rem; font-weight: 700; vertical-align: middle; white-space: nowrap; }
+
+/* Cart: the combo offer poster under the items, computers only (owner, 7 Dec 2026). It takes the items' column width,
+   so its edges line up with the item cards, and fills the space beside the order summary. */
+.shop-scope .cart-main { min-width: 0; }
+.shop-scope .cart-offer-poster { display: none; }
+@media (min-width: 900px) {
+  .shop-scope .cart-offer-poster {
+    display: block;
+    margin-top: var(--s-6);
+    border-radius: var(--radius-md);
+    overflow: hidden;
+    border: 1px solid var(--cream-300);
+    box-shadow: var(--shadow-rest);
+    transition: transform 0.25s ease, box-shadow 0.25s ease;
+  }
+  .shop-scope .cart-offer-poster:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(43, 27, 22, 0.14); }
+  .shop-scope .cart-offer-poster img { display: block; width: 100%; height: auto; aspect-ratio: 1700 / 612; }
+}
+@media (prefers-reduced-motion: reduce) { .shop-scope .cart-offer-poster { transition: none; } }
