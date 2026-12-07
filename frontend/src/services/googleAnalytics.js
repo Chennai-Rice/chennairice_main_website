@@ -101,8 +101,12 @@ export function trackGooglePageView() {
  * shop's database uses, e.g. CR-ALIBABA-26KG. They must match exactly, or Google cannot tie a sale to a product.
  */
 export function merchantItemId(item) {
-  const kg = Number(item?.packKg)
-  return kg > 0 ? `CR-${String(item.id).toUpperCase()}-${kg}KG` : String(item?.id ?? '')
+  // The order's lines carry the cart line id ("kitchidi-ponni-rice-5kg"), which already ends in the pack size:
+  // only the product part goes in, or the id came out as CR-KITCHIDI-PONNI-RICE-5KG-5KG and Merchant Center
+  // could not match any sale to its product (owner, 7 Dec 2026).
+  const line = splitLineId(item?.id)
+  const kg = Number(item?.packKg) || Number(line.kg)
+  return kg > 0 ? `CR-${String(line.slug).toUpperCase()}-${kg}KG` : String(item?.id ?? '')
 }
 
 /**

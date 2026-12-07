@@ -601,3 +601,19 @@ test('Dispatch: Order date filter sends the chosen dates to the list and the pic
   const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
   expect(wide, info.project.name).toBeLessThanOrEqual(1)
 })
+
+// Merchant Center (owner, 7 Dec 2026): the purchase's item_id must be the feed's g:id (CR-<PRODUCT>-<KG>KG), or
+// Merchant Center cannot tie a sale to its product. The order's lines carry the cart line id, which already ends
+// in the pack size; it came out as CR-KITCHIDI-PONNI-RICE-5KG-5KG.
+test('purchase: the item id sent to Google matches the Merchant Center feed id', async ({ page, tracking }) => {
+  void tracking
+  await page.goto('/rice-products')
+  await answerCookies(page, 'Accept')
+  await page.evaluate(() => {
+    const confirmed = { orderNumber: 'TEST-E2E-0001', amount: 1148, shipping: 0, items: [{ id: 'kitchidi-ponni-rice-5kg', name: 'Kitchidi Ponni Rice (5 kg)', price: 574, packKg: 5, qty: 2 }], customerEmail: 'test@example.com', customerPhone: '9000000000' }
+    history.pushState({ usr: { confirmed }, key: 'e2e', idx: 1 }, '', '/order-confirmed')
+    dispatchEvent(new PopStateEvent('popstate', { state: history.state }))
+  })
+  const purchaseIds = () => page.evaluate(() => (window.dataLayer || []).filter((x) => x && x[0] === 'event' && x[1] === 'purchase').map((x) => x[2].items.map((i) => i.item_id).join(',')))
+  await expect.poll(purchaseIds).toEqual(['CR-KITCHIDI-PONNI-RICE-5KG'])
+})
