@@ -93,3 +93,14 @@ test('nearbyParties: a page of the nearest (at least 25), the rest counted in mo
   assert.equal(nearbyParties(parties, { q: '636001', limit: 5 }).results.length, 25)
   assert.equal(nearbyParties(parties, { q: '636001' }).results.length, 50)
 })
+
+test('PIN locations: central Chennai PINs sit where they are (owner, 7 Dec 2026: 600084 Flowers Road was placed near Avadi)', () => {
+  const at = (pin) => { const p = pinPoint(pin); return [p.lat, p.lng] }
+  assert.ok(km(at('600084'), [13.0806, 80.2545]) < 2) // Flowers Road, Kilpauk
+  assert.ok(km(at('600040'), [13.0850, 80.2101]) < 2) // Anna Nagar
+  assert.ok(km(at('600084'), at('600054')) > 12) // to Avadi: about 16 km, not 3
+  assert.ok(km(at('600084'), at('600010')) < 4) // to Kilpauk: next door
+  for (const [pin, place] of [['636001', [11.6643, 78.146]], ['625001', [9.9195, 78.1193]], ['641001', [10.9955, 76.9618]], ['605001', [11.9342, 79.8306]]]) {
+    assert.ok(km(at(pin), place) < 4, pin)
+  }
+})
