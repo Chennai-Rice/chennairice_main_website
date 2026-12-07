@@ -46,6 +46,17 @@ const SPELLING = {
   kanyakumari: 'kanniyakumari', nilgiri: 'nilgiris', trichy: 'tiruchirappalli', tiruchirapalli: 'tiruchirappalli', tiruchy: 'tiruchirappalli',
 }
 const spell = (k) => k.split(' ').map((w) => SPELLING[w] || w).join(' ')
+const title = (k) => k.replace(/\b[a-z]/g, (c) => c.toUpperCase())
+
+// How a name sounds, to match spellings the list does not have (owner, 7 Dec 2026): Vayasarpadi = Vyasarpadi,
+// Ayyanavaram = Aynavaram, Tiruvettiyur = Tiruvottiyur, Guduvanchery = Guduvancheri, Washermenpet = Washermanpet,
+// Thirumullaivoyal = Tirumullaivoyal. Per word: th/sh/ph as t/s/p, double letters single, then the first letter and the
+// consonants after it.
+const skelWord = (w) => {
+  const x = w.replace(/th/g, 't').replace(/sh/g, 's').replace(/ph/g, 'p').replace(/(.)\1+/g, '$1')
+  return (x[0] + x.slice(1).replace(/[aeiouy]/g, '')).replace(/(.)\1+/g, '$1')
+}
+const skel = (k) => k.split(' ').filter(Boolean).map(skelWord).join(' ')
 
 // A district written in an address → the districts of the post-office list it may mean: Chennai's suburbs are filed
 // under Tiruvallur, Chengalpattu and Kanchipuram; addresses still name the district a new one was carved from.
@@ -65,10 +76,15 @@ function areas() {
   if (AREAS) return AREAS
   const seen = new Map()
   for (const [name, pin, ho] of geo.places) {
-    const k = spell(key(name))
-    if (k.replace(/ /g, '').length < 4 || /^d/.test(k) || GENERIC.has(k)) continue
-    if (!seen.has(k)) seen.set(k, { name, k, pins: new Map() })
-    seen.get(k).pins.set(pin, { ho: Boolean(ho), district: spell(key(geo.pins[pin]?.[3])) })
+    // "Manali SO Tiruvallur", "Madhavaram SO Tiruvallur": the office type and district stuck to the name are not part of it.
+    const k = spell(key(name).replace(/ (?:s o|b o|h o|so|bo|ho|po)(?: .*)?$/, ''))
+    // "Old Perungalathur" is also Perungalathur, as addresses write it.
+    const bare = k.replace(/^(?:old|new|east|west|north|south) /, '')
+    for (const n of new Set([k, bare])) {
+      if (n.replace(/ /g, '').length < 4 || /^d/.test(n) || GENERIC.has(n)) continue
+      if (!seen.has(n)) seen.set(n, { name: title(n), k: n, s: skel(n), pins: new Map() })
+      if (!seen.get(n).pins.has(pin)) seen.get(n).pins.set(pin, { ho: Boolean(ho), district: spell(key(geo.pins[pin]?.[3])) })
+    }
   }
   AREAS = [...seen.values()].sort((a, b) => b.k.length - a.k.length)
   DISTRICTS = new Set([...Object.values(geo.pins).map((p) => spell(key(p[3]))), ...Object.keys(DISTRICT_ALIAS)])
@@ -94,15 +110,19 @@ function pickPin(area, districts = new Set()) {
 export function pinOf(text) {
   const t = String(text || '').replace(/(\d{3})\s(\d{3})(?!\d)/g, '$1$2')
   const all = [...t.matchAll(/(?<!\d)(6[0-4]\d{4})(?!\d)/g)].map((m) => m[1]).filter((p) => geo.pins[p])
-  return all.length ? all[all.length - 1] : ''
+  if (all.length) return all[all.length - 1]
+  // The city's short form (owner, 7 Dec 2026): "Chennai-68", "Chennai - 23", "Madras 14" is 600068, 600023, 600014.
+  const short = [...t.matchAll(/\b(?:chennai|madras)\s*[-–.:,]?\s*(\d{1,3})(?![\w/])/gi)].map((m) => '600' + m[1].padStart(3, '0')).filter((p) => geo.pins[p])
+  return short.length ? short[short.length - 1] : ''
 }
 
 /** The area named in free text (an address with no PIN, or a party's name): { name, pin } or null. */
-export function areaIn(text) {
+export function areaIn(text, context = '') {
   // "Salem Main Road", "Vellore Road": a road named after another town says nothing about where the shop is.
   const t = ' ' + spell(key(String(text || '').replace(/\b[a-z.]+\s+(?:main\s+)?(?:road|raod|rd|salai|high road)\b/gi, ' '))) + ' '
   if (t.trim().length < 4) return null
-  const districts = districtsIn(t)
+  // The districts written here, or in the context (the address, when the text is the party's name).
+  const districts = districtsIn(t + ' ' + context)
   let best = null
   for (const a of areas()) {
     const at = t.lastIndexOf(' ' + a.k + ' ')
@@ -114,9 +134,23 @@ export function areaIn(text) {
     const town = !DISTRICTS.has(a.k) ? 2 : a.k === 'chennai' ? 1 : 0
     if (!best || town > best.town || (town === best.town && (at > best.at || (at === best.at && a.k.length > best.a.k.length)))) best = { a, at, town }
   }
+  // No town or area written as the list spells it: the same name spelt another way (by sound; 5+ consonants, so short
+  // names do not match by chance). Districts are left to the exact pass.
+  if (!best || best.town < 2) {
+    const ts = ' ' + skel(t) + ' '
+    let near = null
+    for (const a of areas()) {
+      if (DISTRICTS.has(a.k) || a.s.replace(/ /g, '').length < 5 || GENERIC.has(a.k)) continue
+      const at = ts.lastIndexOf(' ' + a.s + ' ')
+      if (at < 0) continue
+      if (districts.size && ![...a.pins.values()].some((v) => districts.has(v.district))) continue
+      if (!near || at > near.at || (at === near.at && a.s.length > near.a.s.length)) near = { a, at, town: 2 }
+    }
+    if (near) best = near
+  }
   // Only district names matched and one of them is Chennai: the city (its head office), not the other district's town.
   if (best && best.town === 0 && t.includes(' chennai ')) best = null
-  if (best) return { name: best.a.name, pin: pickPin(best.a, districts) }
+  if (best) return { name: best.a.name, pin: pickPin(best.a, districts), district: best.town === 0 }
   // Only a district is written ("…, Chennai"): its head office stands in for it.
   let last = null
   for (const d of DISTRICTS) {
@@ -126,7 +160,7 @@ export function areaIn(text) {
   if (t.includes(' chennai ')) last = { d: 'chennai', at: 0 } // the city wins over the district around it
   const district = last && (DISTRICT_ALIAS[last.d] || [last.d])[0]
   const pin = district && districtCentre(district)
-  return pin ? { name: geo.pins[pin][3], pin } : null
+  return pin ? { name: geo.pins[pin][3], pin, district: true } : null
 }
 
 // A district's head office: the H.O named after the district, else its first H.O, else its lowest PIN.
@@ -164,7 +198,11 @@ export function parseParties(matrix) {
     let placedBy = pin ? 'pin' : ''
     let area = ''
     if (!pin) {
-      const hit = areaIn(address) || areaIn(name)
+      // The address names only a city or district ("…, Chennai, Chengalpattu"): a town in the party's name is more exact
+      // ("Puvi Store-Perungalattur"), and so is the district the name gives ("Patturaja Agro Foods, Chengalpattu").
+      const byAddress = areaIn(address)
+      const byName = !byAddress || byAddress.district ? areaIn(name, address) : null
+      const hit = byName && (!byAddress || !byName.district || byName.pin !== byAddress.pin) ? byName : byAddress
       if (hit) { pin = hit.pin; placedBy = 'area'; area = hit.name }
     }
     const pt = pin ? pinPoint(pin) : null

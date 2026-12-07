@@ -104,3 +104,22 @@ test('PIN locations: central Chennai PINs sit where they are (owner, 7 Dec 2026:
     assert.ok(km(at(pin), place) < 4, pin)
   }
 })
+
+test('areas written another way are still found (owner, 7 Dec 2026: Chennai parties were all placed at the city centre)', () => {
+  // The city's short PIN form
+  assert.equal(pinOf('No-32, School Street, Manali, Chennai-68'), '600068')
+  assert.equal(pinOf('507-200 K.H Road, Ayyanavaram, Chennai - 23'), '600023')
+  assert.equal(pinOf('2nd Street, Chennai'), '')
+  // Spelt another way than the post-office list
+  assert.equal(areaIn('No:1/58, Gandhi Nagar, 2nd Street, Vayasarpadi, Chennai')?.pin, '600039')
+  assert.equal(areaIn('797/397, 1 H Road, Tiruvettiyur, Chennai')?.pin, '600019')
+  assert.equal(areaIn('8, GST Road, (Near EB), Guduvanchery, Chennai')?.pin, '603202')
+  assert.equal(areaIn('School Street, Manali, Chennai')?.pin, '600068') // listed as "Manali SO Tiruvallur"
+  // Only "Chennai, Chengalpattu" in the address: the town in the party's name, in those districts
+  const { parties } = parseParties([['Particulars', 'Address'],
+    ['Puvi Store-Perungalattur,CHE', '200, Puvi Store, Gandhi Road, Chennai, Chengalpattu'],
+    ['Patturaja Agro Foods,Chengalpattu', 'No.13, Malliga Nagar, Chennai, Chengalpattu'],
+    ['X Traders, Chennai', '12, Main Road, Chennai']])
+  assert.deepEqual(parties.map((p) => p.area), ['Perungalathur', 'Chengalpattu', 'Chennai'])
+  assert.equal(parties[0].district, 'Chengalpattu')
+})
