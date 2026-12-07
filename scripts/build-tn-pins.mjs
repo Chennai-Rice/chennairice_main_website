@@ -1,10 +1,14 @@
-// Builds backend/lib/sales/data/tn-pins.js (PIN code locations for the MIS "Nearby parties" search) from two open
-// lists, checked against each other:
+// Builds backend/lib/sales/data/tn-pins.js (PIN code locations for the MIS "Nearby parties" search) from three open
+// lists:
+//   OpenStreetMap's postcode areas (Nominatim search ?postalcode=…&country=in, ODbL), looked up once per PIN and saved
+//     as osm-pins.json { PIN: [lat, lng, state, district] | null }: the main source (owner, 5 Dec 2026: India Post and
+//     GeoNames both had central Chennai PINs kilometres out, e.g. 600084 Flowers Road placed near Avadi);
 //   India Post's All India Pincode Directory (data.gov.in, GODL; copy github.com/dropdevrahul/pincodes-india, pincode.csv)
 //   GeoNames' India postal codes (download.geonames.org/export/zip/IN.zip → IN.txt, CC BY 4.0).
-// usage: node scripts/build-tn-pins.mjs pincode.csv IN.txt backend/lib/sales/data/tn-pins.js
+// usage: node scripts/build-tn-pins.mjs pincode.csv IN.txt osm-pins.json backend/lib/sales/data/tn-pins.js
 import fs from 'node:fs'
-const [,, ipFile, gnFile, outFile] = process.argv
+const [,, ipFile, gnFile, osmFile, outFile] = process.argv
+const osm = JSON.parse(fs.readFileSync(osmFile, 'utf8'))
 const parse = (line) => [...line.matchAll(/"([^"]*)"|([^,]+)|(?<=,|^)(?=,|$)/g)].map((m) => m[1] ?? m[2] ?? '')
 const title = (s) => String(s || '').toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase())
 const clean = (s) => String(s || '').replace(/\s*\([^)]*\)\s*/g, ' ').replace(/\s+(S\.?O|B\.?O|H\.?O|N\.?D\.?\s*S\.?O|NDS\.?O|SO|BO|HO|PO)\.?\s*$/i, '').replace(/\s+/g, ' ').trim()
@@ -70,14 +74,18 @@ const near = (pin) => { const a = g4.get(pin.slice(0, 4)); return a && a.n >= 3 
 
 const pins = {}
 const places = []
-const stats = { ip: 0, gn: 0, agree: 0, rough: 0, none: 0 }
+const stats = { osm: 0, osmOverruled: 0, ip: 0, gn: 0, agree: 0, rough: 0, none: 0 }
 for (const pin of [...new Set([...ip.keys(), ...gn.keys()])].sort()) {
   const a = ipPoint.get(pin)?.at
   const gg = gn.get(pin)
   const b = gg ? [gg.pts.reduce((t, p) => t + p[0], 0) / gg.pts.length, gg.pts.reduce((t, p) => t + p[1], 0) / gg.pts.length] : null
   const ref = near(pin)
   let at = null; let rough = 0
-  if (a && b && km(a, b) <= 3) { at = a; stats.agree++ }
+  const o = osm[pin] && inTN(osm[pin][0], osm[pin][1]) && /tamil|puducherry|pondicherry|^$/i.test(osm[pin][2] || '') ? [osm[pin][0], osm[pin][1]] : null
+  // OpenStreetMap first; it is overruled only when India Post and GeoNames agree with each other and it is far (over
+  // 15 km) from both.
+  if (o && !(a && b && km(a, b) <= 3 && km(o, a) > 15 && km(o, b) > 15)) { at = o; stats.osm++ }
+  else if (a && b && km(a, b) <= 3) { at = a; stats.agree++; if (o) stats.osmOverruled++ }
   else if (a && b) {
     // They disagree: the one nearer the neighbouring PINs wins; a GeoNames estimate (accuracy 1) only beats India Post
     // when India Post's is clearly out of place (over 25 km from the neighbours).
@@ -88,7 +96,7 @@ for (const pin of [...new Set([...ip.keys(), ...gn.keys()])].sort()) {
   else if (b) { at = b; rough = gg.acc === 1 ? 1 : 0; stats.gn++ }
   else { stats.none++; continue }
   // Less certain: the two lists did not agree and the location is far (over 15 km) from the neighbouring PINs.
-  if (!(a && b && km(a, b) <= 3) && ref && km(at, ref) > 15) rough = 1
+  if (at !== o && !(a && b && km(a, b) <= 3) && ref && km(at, ref) > 15) rough = 1
   if (rough) stats.rough++
   const g = ip.get(pin)
   const district = g ? Object.entries(g.districts).sort((x, y) => y[1] - x[1])[0][0] : ''
@@ -96,9 +104,10 @@ for (const pin of [...new Set([...ip.keys(), ...gn.keys()])].sort()) {
   if (g) for (const [p, h] of g.places) places.push(h ? [p, pin, 1] : [p, pin])
 }
 const banner = `// PIN code locations for Tamil Nadu and Puducherry (PINs 60xxxx–64xxxx), for the MIS dashboard's "Nearby parties"
-// search (5 Dec 2026). Built from India Post's All India Pincode Directory (data.gov.in, Government Open Data License –
-// India) checked against GeoNames' postal codes (www.geonames.org, CC BY 4.0): where the two disagree by more than 3 km,
-// the one nearer the neighbouring PINs is used. pins: PIN → [lat, lng, rough (1 = the location is less certain),
+// search (5 Dec 2026; OpenStreetMap first since 7 Dec 2026). Locations: OpenStreetMap's postcode areas (© OpenStreetMap
+// contributors, ODbL), unless India Post's All India Pincode Directory (data.gov.in, Government Open Data License – India)
+// and GeoNames' postal codes (www.geonames.org, CC BY 4.0) agree with each other and it is over 15 km from both; with no
+// OpenStreetMap location, India Post and GeoNames, the one nearer the neighbouring PINs when they disagree. pins: PIN → [lat, lng, rough (1 = the location is less certain),
 // district]; places: [post office name, PIN, 1 when it is the head office (the town centre)].
 // Generated file: rebuild rather than edit by hand.
 `
