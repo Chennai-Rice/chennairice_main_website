@@ -22,7 +22,7 @@ const ROLES = [
 ]
 const LABEL = Object.fromEntries(ROLES.map((r) => [r.key, r.label]))
 // Extra roles on top of the main one: the panel roles (never owner). The person may do whatever any of them allows.
-const PANEL = ['warehouse', 'dispatch', 'sales', 'inventory', 'plant', 'accounts', 'admin', 'it']
+const PANEL = ['warehouse', 'dispatch', 'sales', 'inventory', 'plant', 'accounts', 'admin', 'it', 'whatsapp']
 const EXTRA = ROLES.filter((r) => PANEL.includes(r.key))
 
 export default function TeamView({ me, say, onAuthError }) {
@@ -113,7 +113,7 @@ export default function TeamView({ me, say, onAuthError }) {
                       return (
                         <button key={r.key} type="button" className={`wh-role-toggle${on ? ' is-on' : ''}`} aria-pressed={on} title={r.note}
                           onClick={() => change(p, { extraRoles: next }, `${p.full_name}: ${[LABEL[p.role], ...next.map((x) => LABEL[x])].join(' + ')}.`)}>
-                          {on ? '✓ ' : '+ '}{r.label}
+                          {on ? '✓ ' : '+ '}{r.key === 'whatsapp' ? 'WhatsApp' : r.label}
                         </button>
                       )
                     })}

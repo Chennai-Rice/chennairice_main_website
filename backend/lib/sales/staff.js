@@ -86,8 +86,8 @@ const PERMISSIONS = {
   'web.analytics': ['owner', 'admin', 'it'],
 }
 
-// Roles that can be given on top of the main one (Warehouse → Team): the panel roles, never owner.
-export const EXTRA_ROLES = STAFF.filter((r) => r !== 'owner')
+// Roles that can be given on top of the main one (Warehouse → Team): the panel roles plus WhatsApp (/whatsappbot), never owner.
+export const EXTRA_ROLES = [...STAFF.filter((r) => r !== 'owner'), 'whatsapp']
 
 /** The main role and any extra roles. */
 export function rolesOf(staff) {
