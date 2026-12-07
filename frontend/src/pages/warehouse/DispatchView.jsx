@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { staffFetch, staffJson } from '../../services/staffAuth.js'
-import { Icon, Pagination, dayLabel, telHref, timeLabel } from './shared.jsx'
+import { Icon, Pagination, dayLabel, istDay, telHref, timeLabel } from './shared.jsx'
 import { printLabels } from './courierLabel.js'
 import ShipDialog, { METHOD_LABEL } from './ShipDialog.jsx'
 
@@ -10,6 +10,16 @@ const TABS = [
   { key: 'dispatched', label: 'Dispatched' },
 ]
 const PAGE = 10
+
+// Order date (owner, 7 Dec 2026), as on the Orders page: a quick range or a custom From / To (India dates).
+function dateRange(f) {
+  if (f.date === 'today') return { from: istDay(0), to: istDay(0) }
+  if (f.date === 'yesterday') return { from: istDay(-1), to: istDay(-1) }
+  if (f.date === '7days') return { from: istDay(-6), to: istDay(0) }
+  if (f.date === '30days') return { from: istDay(-29), to: istDay(0) }
+  if (f.date === 'custom') return { from: f.from, to: f.to }
+  return { from: '', to: '' }
+}
 
 async function download(path, fallback, say, onAuthError) {
   try {
@@ -31,7 +41,7 @@ async function download(path, fallback, say, onAuthError) {
 export default function DispatchView({ say, onAuthError }) {
   const [tab, setTab] = useState('ready')
   const [draft, setDraft] = useState('')
-  const [f, setF] = useState({ q: '', state: '', pack: '', sort: 'oldest' })
+  const [f, setF] = useState({ q: '', state: '', pack: '', date: '', from: '', to: '', sort: 'oldest' })
   const [page, setPage] = useState(1)
   const [data, setData] = useState({ orders: [], counts: {}, tabCount: 0 })
   const [loading, setLoading] = useState(false)
@@ -49,6 +59,7 @@ export default function DispatchView({ say, onAuthError }) {
   const qs = useMemo(() => {
     const p = new URLSearchParams({ tab, sort: f.sort, limit: PAGE, offset: (page - 1) * PAGE })
     for (const k of ['q', 'state', 'pack']) if (f[k]) p.set(k, f[k])
+    for (const [k, v] of Object.entries(dateRange(f))) if (v) p.set(k, v)
     return p.toString()
   }, [tab, f, page])
 
@@ -119,6 +130,7 @@ export default function DispatchView({ say, onAuthError }) {
     try {
       const p = new URLSearchParams({ tab: tab === 'dispatched' ? 'to_dispatch' : tab })
       for (const k of ['q', 'state', 'pack']) if (f[k]) p.set(k, f[k])
+      for (const [k, v] of Object.entries(dateRange(f))) if (v) p.set(k, v)
       const r = await staffJson('/api/admin/warehouse/pick-list?' + p)
       setPick({ lines: r.lines, query: p.toString() })
     } catch (err) {
@@ -170,6 +182,29 @@ export default function DispatchView({ say, onAuthError }) {
               <option value="">All pack sizes</option><option value="5">5 kg</option><option value="10">10 kg</option><option value="26">26 kg</option>
             </select></span>
           </label>
+          <label className="wh-filter wh-filter--date"><span>Order date</span>
+            <span className="wh-select wh-select--icon">
+              <Icon name="calendar" size={16} />
+              <select value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })}>
+                <option value="">All dates</option>
+                <option value="today">Today</option>
+                <option value="yesterday">Yesterday</option>
+                <option value="7days">Last 7 days</option>
+                <option value="30days">Last 30 days</option>
+                <option value="custom">Custom range…</option>
+              </select>
+            </span>
+          </label>
+          {f.date === 'custom' && (
+            <>
+              <label className="wh-filter"><span>From</span>
+                <input className="wh-input" type="date" value={f.from} max={f.to || istDay(0)} onChange={(e) => setF({ ...f, from: e.target.value })} />
+              </label>
+              <label className="wh-filter"><span>To</span>
+                <input className="wh-input" type="date" value={f.to} min={f.from || undefined} max={istDay(0)} onChange={(e) => setF({ ...f, to: e.target.value })} />
+              </label>
+            </>
+          )}
           <label className="wh-filter"><span>Sort by</span>
             <span className="wh-select"><select value={f.sort} onChange={(e) => setF({ ...f, sort: e.target.value })}>
               <option value="oldest">Oldest first</option><option value="newest">Newest first</option>

@@ -822,3 +822,6 @@ button.wh-kpi:hover { transform: translateY(-1px); box-shadow: 0 6px 18px rgba(8
 .wh-resolve textarea { width: 100%; padding: 8px 10px; border: 1px solid var(--wh-line, #ddd); border-radius: 8px; font: inherit; resize: vertical; }
 .wh-resolve .wh-btn { justify-self: start; }
 .wh-resolve-error { margin: 0; color: #b3261e; font-size: 13px; }
+/* Dispatch: the Order date box wide enough for "Custom range…" (owner, 7 Dec 2026). */
+.wh-filter--date { flex-basis: 175px; min-width: 175px; }
+@media (max-width: 600px) { .wh-filter--date { min-width: 0; } }
