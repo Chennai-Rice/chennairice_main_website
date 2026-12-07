@@ -2921,11 +2921,11 @@
 /* Cart: the combo offer poster under the items, computers only (owner, 7 Dec 2026). It takes the items' column width,
    so its edges line up with the item cards, and fills the space beside the order summary. */
 .shop-scope .cart-main { min-width: 0; }
-/* Phones (owner, 7 Dec 2026): below the order summary, so Proceed to checkout stays where it was. The items, the
-   summary and the poster become one column in that order. */
+/* Phones (owner, 7 Dec 2026): between the items and the order summary. The items, the poster and the summary
+   become one column in that order. */
 .shop-scope .cart-offer-poster {
   display: block;
-  order: 3;
+  order: 2;
   border-radius: var(--radius-md);
   overflow: hidden;
   border: 1px solid var(--cream-300);
@@ -2935,7 +2935,7 @@
 @media (max-width: 899px) {
   .shop-scope .cart-main { display: contents; }
   .shop-scope .cart-main > .cart-items { order: 1; }
-  .shop-scope .cart-layout > .cart-summary { order: 2; }
+  .shop-scope .cart-layout > .cart-summary { order: 3; }
 }
 @media (min-width: 900px) {
   .shop-scope .cart-offer-poster {
