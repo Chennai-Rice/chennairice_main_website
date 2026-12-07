@@ -4518,6 +4518,11 @@ test('team: a person can have extra roles on top of the main one, and may do wha
   assert.deepEqual(me.body.extraRoles, ['inventory'])
   assert.ok(me.body.permissions.includes('accounts.view') && me.body.permissions.includes('inventory.adjust'))
   assert.equal((await adjust()).status, 200)
+  // WhatsApp (/whatsappbot) can be added as an extra role too.
+  const wa = await api('PATCH', `/api/admin/staff/${add.body.staff.id}`, { token: OWNER, body: { extraRoles: ['inventory', 'whatsapp'] } })
+  assert.equal(wa.status, 200, JSON.stringify(wa.body))
+  assert.deepEqual(wa.body.staff.extra_roles, ['inventory', 'whatsapp'])
+  assert.ok((await api('GET', '/api/admin/me', { token })).body.permissions.includes('whatsapp.manage'))
   // Taken away again.
   await api('PATCH', `/api/admin/staff/${add.body.staff.id}`, { token: OWNER, body: { extraRoles: [] } })
   assert.equal((await adjust()).status, 403)
