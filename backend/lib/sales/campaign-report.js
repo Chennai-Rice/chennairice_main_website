@@ -57,7 +57,8 @@ async function metaLeads(from, to) {
     }
     return out.map((r) => ({
       id: String(r.campaign_id), name: r.campaign_name,
-      leads: Number((r.actions || []).find((a) => a.action_type === 'lead')?.value || 0),
+      // Instant Form leads only ('lead' also counts the website's own Lead events, already under sign-ups).
+      leads: Number((r.actions || []).find((a) => a.action_type === 'onsite_conversion.lead_grouped')?.value || 0),
     }))
   } catch {
     return null
