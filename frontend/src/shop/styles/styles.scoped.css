@@ -2918,32 +2918,26 @@
 /* Product card: the saving against the MRP, from the real prices (Nov 2026). */
 .shop-scope .price-save { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: #e8f3ea; color: #2f7a46; font-size: 0.72rem; font-weight: 700; vertical-align: middle; white-space: nowrap; }
 
-/* Cart: the combo offer poster, computers only (owner, 7 Dec 2026): under the items, made smaller so its bottom lines
-   up with the bottom of the order summary card (whole poster, never cropped). When the items already reach past the
-   summary it keeps a small minimum size. Phones: not shown (owner, 7 Dec 2026). */
-.shop-scope .cart-main { min-width: 0; }
+
+/* Cart: the combo offer poster, computers only (owner, 8 Dec 2026). A wide strip (2256 × 513) made for the space
+   under the items: as wide as them, and it grows to end level with the bottom of the order summary card (cropping
+   a little at the sides on narrow laptops; the design keeps its text and packs away from the edges). When the
+   items already reach past the summary it keeps its own shape. Phones: not shown. */
 .shop-scope .cart-offer-poster { display: none; }
 @media (min-width: 900px) {
-  .shop-scope .cart-main { align-self: stretch; display: flex; flex-direction: column; }
+  .shop-scope .cart-main { min-width: 0; align-self: stretch; display: flex; flex-direction: column; }
   .shop-scope .cart-offer-poster {
-    display: flex;
-    flex: 1 1 0;
-    min-height: 9rem;
-    max-height: 18rem;
-    margin-top: var(--s-6);
-  }
-  .shop-scope .cart-offer-poster img {
     display: block;
-    height: 100%;
-    width: auto;
-    max-width: 100%;
-    aspect-ratio: 1700 / 612;
-    object-fit: contain;
+    flex: 1 0 auto;
+    aspect-ratio: 2256 / 513;
+    margin-top: var(--s-6);
     border-radius: var(--radius-md);
+    overflow: hidden;
     border: 1px solid var(--cream-300);
     box-shadow: var(--shadow-rest);
     transition: transform 0.25s ease, box-shadow 0.25s ease;
   }
-  .shop-scope .cart-offer-poster:hover img { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(43, 27, 22, 0.14); }
+  .shop-scope .cart-offer-poster:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(43, 27, 22, 0.14); }
+  .shop-scope .cart-offer-poster img { display: block; width: 100%; height: 100%; object-fit: cover; }
 }
-@media (prefers-reduced-motion: reduce) { .shop-scope .cart-offer-poster img { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .shop-scope .cart-offer-poster { transition: none; } }

@@ -67,9 +67,9 @@ export default function CartPage() {
                   <CartRow key={item.id} item={item} />
                 ))}
               </ul>
-              {/* The combo offer poster (owner, 7 Dec 2026): computers only, under the items and ending level with the order summary card; not shown on phones. */}
+              {/* The combo offer poster (owner, 8 Dec 2026): computers only, under the items, as wide as them and ending level with the order summary card; not shown on phones. */}
               <Link className="cart-offer-poster" to="/products/kitchidi-ponni-rice" aria-label="Kitchidi Ponni Rice combo offer">
-                <img src="/assets/combo-offer-poster-v2.webp" width="1700" height="612" alt="Athiradi combo offer: Kitchidi Ponni Rice 5 kg packs" loading="lazy" decoding="async" />
+                <img src="/assets/combo-offer-poster-wide.webp" width="1504" height="343" alt="Athiradi combo offer: Kitchidi Ponni Rice 5 kg packs" loading="lazy" decoding="async" />
               </Link>
             </div>
 
