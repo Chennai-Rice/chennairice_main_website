@@ -504,6 +504,7 @@ export default function OrdersView({ status, onStatus, prefs, say, onAuthError, 
                 <option value="5">5 kg</option>
                 <option value="10">10 kg</option>
                 <option value="26">26 kg</option>
+                <option value="deal">Offer: Buy 2, save ₹50</option>
               </select>
             </span>
           </label>
