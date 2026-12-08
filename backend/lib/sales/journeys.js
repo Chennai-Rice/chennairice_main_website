@@ -150,7 +150,7 @@ const CHANNELS = ['meta', 'google_ads', 'google_search', 'whatsapp', 'direct', '
 const RAW_LABEL = { ig: 'Instagram', instagram: 'Instagram', fb: 'Facebook', facebook: 'Facebook', an: 'Audience Network', msg: 'Messenger', google: 'Google', whatsapp: 'WhatsApp', wa: 'WhatsApp' }
 const ORDER_LABEL = {
   meta_ads_facebook: 'Meta ad · Facebook', meta_ads_instagram: 'Meta ad · Instagram', meta_ads: 'Meta ad', google_ads: 'Google Ads',
-  google_shopping: 'Google Ads · Shopping', google_search: 'Google search', whatsapp: 'WhatsApp', facebook: 'Facebook', instagram: 'Instagram', other_website: 'Other website', direct: 'Direct',
+  google_shopping: 'Merchant Center', google_search: 'Google search', whatsapp: 'WhatsApp', facebook: 'Facebook', instagram: 'Instagram', other_website: 'Other website', direct: 'Direct',
 }
 
 export async function listJourneys(q = {}) {

@@ -24,7 +24,7 @@ export const SOURCES = {
   meta_ads_instagram: 'Meta ad · Instagram',
   meta_ads: 'Meta ad',
   google_ads: 'Google Ads',
-  google_shopping: 'Google Ads · Shopping (Merchant Center)',
+  google_shopping: 'Merchant Center (free listings)',
   facebook: 'Facebook (not an ad)',
   instagram: 'Instagram (not an ad)',
   google_search: 'Google search',
