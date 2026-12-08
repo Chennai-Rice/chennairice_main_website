@@ -5,6 +5,7 @@
 // a rupee figure: they do not need one to pack a bag.
 import { query } from '../db.js'
 import { httpError, str, parseTrackingRef, phoneKey } from './util.js'
+import { PACK_DEALS } from './deals.js'
 
 // Status tabs, in the order the work happens. "To dispatch" also takes
 // orders confirmed or packed from the office screens.
@@ -57,6 +58,18 @@ export function filterSql(f, params) {
   // Abandoned checkouts: the customer gave their details and pressed Pay, but never paid.
   if (f.abandoned === '1' || f.abandoned === true) where.push(`o.status = 'cancelled' and o.payment_status in ('failed', 'pending')`)
 
+  // "Buy 2, save ₹50" (owner, 8 Dec 2026): orders that got the pack deal (deals.js). Checkout applies it to every
+  // full set of bags of a deal pack from 4 Dec (the date invoice-model.js uses), so: a deal pack, at least one full
+  // set of bags, placed from 4 Dec, and the bags stored at or below the deal price.
+  if (String(f.pack) === 'deal') {
+    const each = Object.entries(PACK_DEALS).map(([sku, d]) => {
+      const s = add(sku), q = add(d.qty), off = add(d.offPaise)
+      return `exists (select 1 from order_items x where x.order_id = o.id and upper(x.sku) = ${s}
+        group by upper(x.sku) having sum(x.quantity) >= ${q}::int
+          and min(x.unit_price_paise) * sum(x.quantity) < sum(x.line_total_paise) + floor(sum(x.quantity) / ${q}::int) * ${off}::int)`
+    })
+    where.push(`${WHEN} >= '2026-12-04T00:00:00+05:30'::timestamptz and (${each.join(' or ') || 'false'})`)
+  }
   if (['5', '10', '26'].includes(String(f.pack))) {
     where.push(`exists (select 1 from order_items x where x.order_id = o.id and x.pack_kg = ${add(Number(f.pack))})`)
   }
