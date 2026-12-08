@@ -647,4 +647,7 @@ test('Reports: the Google card splits Google Ads from Merchant Center', async ({
   const split = card.locator('.src-card-split')
   await expect(split).toContainText('Google Ads₹2,6272 orders')
   await expect(split).toContainText('Merchant Center (free)₹6,3567 orders')
+  // The campaign rows: the PMax tag by its Google Ads name, and a Google ad link without a campaign said so.
+  await expect(page.getByText("CRI | PMax | Kitchidi Ponni | Sales | 4 Dec'26").first()).toBeVisible()
+  await expect(page.getByText('Google Ads · campaign not in the link').first()).toBeVisible()
 })

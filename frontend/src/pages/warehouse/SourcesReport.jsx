@@ -102,10 +102,22 @@ const pretty = (v) => String(v || '').replace(/[<>]/g, '').replace(/_/g, ' ').re
 const shortId = (v) => `…${String(v).slice(-4)}`
 // Rows are rebuilt on every render, so an open row is matched by what it is, not by object.
 const rowKey = (r) => `${r.source}|${r.campaign || ''}|${r.ad || ''}`
+// Google Ads campaigns by the tag or ID their ad links carry (Google Ads account 140-663-9142, 8 Dec 2026).
+const GOOGLE_NAMES = {
+  cri_kitchidi_ponni_pmax_dec26: "CRI | PMax | Kitchidi Ponni | Sales | 4 Dec'26", '24600780145': "CRI | PMax | Kitchidi Ponni | Sales | 4 Dec'26",
+  '24561135585': 'Sales | Shopping | Google merchant', '24419754411': 'Performance Max-3-11-26',
+  cri_kitchidi_ponni_search_ai_max: 'CRI – Kitchidi Ponni – Search AI Max', cri_kitchidi_ponni_search: 'CRI | Search | Kitchidi Ponni | Sales',
+  cri_kitchidi_ponni_demand_gen: 'CRI – Kitchidi Ponni – Demand Gen – Website Traffic',
+}
 /** The campaign a row belongs to, by name where we know it. */
 function campaignName(r) {
   const known = AD_NAMES[r.campaign]?.campaign || AD_NAMES[r.ad]?.campaign
   if (known) return known
+  if (r.source === 'google_ads') {
+    if (GOOGLE_NAMES[r.campaign]) return GOOGLE_NAMES[r.campaign]
+    // A Google ad whose link carried no campaign (or the unfilled {campaignname}): not one campaign we can name.
+    if (!r.campaign || /^{.*}$/.test(r.campaign)) return 'Google Ads · campaign not in the link'
+  }
   if (META_ID.test(r.campaign || '')) return `Meta campaign ${shortId(r.campaign)}`
   if (r.campaign) return pretty(r.campaign)
   return r.ad && r.source !== 'direct' ? `${r.label} · ${pretty(r.ad)}` : r.label
