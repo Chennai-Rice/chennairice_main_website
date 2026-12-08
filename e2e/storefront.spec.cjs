@@ -617,3 +617,34 @@ test('purchase: the item id sent to Google matches the Merchant Center feed id',
   const purchaseIds = () => page.evaluate(() => (window.dataLayer || []).filter((x) => x && x[0] === 'event' && x[1] === 'purchase').map((x) => x[2].items.map((i) => i.item_id).join(',')))
   await expect.poll(purchaseIds).toEqual(['CR-KITCHIDI-PONNI-RICE-5KG'])
 })
+
+// Reports → the Google card (owner, 8 Dec 2026): paid Google Ads and free Merchant Center listings shown apart,
+// so the card's 9 orders read as 2 + 7 and not as one Google Ads number.
+test('Reports: the Google card splits Google Ads from Merchant Center', async ({ page, tracking }) => {
+  void tracking
+  await page.addInitScript(() => sessionStorage.setItem('cr.writer.token', JSON.stringify({ token: 'test', expiresAt: new Date(Date.now() + 3600e3).toISOString() })))
+  const row = (source, campaign, label, visits, orders, revenue) => ({ source, campaign, ad: '', label, visits, checkouts: orders, orders, revenue })
+  await page.route(/\/api\/admin\//, (r) => {
+    const p = new URL(r.request().url()).pathname.replace('/api/admin', '')
+    if (p === '/me') return r.fulfill({ json: { email: 'owner@test', fullName: 'Owner', role: 'admin', permissions: ['warehouse.view', 'money.view'] } })
+    if (p === '/warehouse/sources') {
+      return r.fulfill({ json: { campaigns: [
+        row('google_shopping', 'Merchant Center', 'Merchant Center (free listings)', 424, 7, 6356),
+        row('google_ads', '', 'Google Ads', 14, 1, 2028),
+        row('google_ads', 'cri_kitchidi_ponni_pmax_dec26', 'Google Ads', 762, 1, 599),
+        row('meta_ads_instagram', 'Sales campaign 3/12/26', 'Meta ad · Instagram', 900, 3, 1797),
+      ] } })
+    }
+    // The rest of the Reports page is not part of this test (answered with an error, shown as such).
+    return r.fulfill({ status: 503, json: { error: 'Not in this test.' } })
+  })
+  const appHtml = require('fs').readFileSync(require('path').join(__dirname, '..', 'dist', 'app.html'), 'utf8')
+  await page.route(/\/warehouse(\?|$)/, (r) => r.fulfill({ contentType: 'text/html', body: appHtml }))
+  await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.fulfill({ contentType: 'text/css', body: '' }))
+  await page.goto('/warehouse?view=reports')
+  const card = page.locator('.src-card', { hasText: 'Google' }).first()
+  await expect(card).toContainText('9 orders')
+  const split = card.locator('.src-card-split')
+  await expect(split).toContainText('Google Ads₹2,6272 orders')
+  await expect(split).toContainText('Merchant Center (free)₹6,3567 orders')
+})

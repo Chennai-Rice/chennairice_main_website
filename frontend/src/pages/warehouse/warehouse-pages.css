@@ -434,6 +434,12 @@
 .src-card-label { font-size: 14px; font-weight: 500; color: inherit; opacity: 0.85; }
 .src-card-value { font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .src-card-note { font-size: 12px; opacity: 0.75; }
+/* The Google card: paid Google Ads and free Merchant Center listings apart (owner, 8 Dec 2026). */
+.src-card-split { display: grid; gap: 3px; margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(0, 0, 0, 0.08); font-size: 12px; }
+.src-card.is-active .src-card-split { border-top-color: rgba(255, 255, 255, 0.25); }
+.src-card-split > span { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: baseline; }
+.src-card-split strong { font-variant-numeric: tabular-nums; }
+.src-card-split em { font-style: normal; opacity: 0.75; min-width: 4.2em; text-align: right; }
 .src-card-bar { width: 100%; height: 6px; border-radius: 999px; background: #f1ece6; overflow: hidden; margin-top: 4px; }
 .src-card-bar > span { display: block; height: 100%; background: #b3313f; border-radius: 999px; }
 .src-card.is-active .src-card-bar { background: rgba(255, 255, 255, 0.25); }

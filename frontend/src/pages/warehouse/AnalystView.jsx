@@ -16,7 +16,7 @@ const RICE = { raw: 'Raw', idli: 'Idli', boiled: 'Boiled' }
 // Order sources as the Reports page names them (attribution.js SOURCES).
 const SOURCE = {
   meta_ads_facebook: 'Meta ad · Facebook', meta_ads_instagram: 'Meta ad · Instagram', meta_ads: 'Meta ad', google_ads: 'Google Ads',
-  google_shopping: 'Google Ads · Shopping (Merchant Center)', facebook: 'Facebook (not an ad)', instagram: 'Instagram (not an ad)', google_search: 'Google search', whatsapp: 'WhatsApp',
+  google_shopping: 'Merchant Center (free listings)', facebook: 'Facebook (not an ad)', instagram: 'Instagram (not an ad)', google_search: 'Google search', whatsapp: 'WhatsApp',
   expo: 'Expo QR', other_website: 'Other website', direct: 'Direct / typed the address',
 }
 const TABS = [

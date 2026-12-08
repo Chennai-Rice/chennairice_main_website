@@ -151,7 +151,7 @@ const PLATFORMS = {
   ],
   google: [
     { label: 'Google Ads (search, video)', sources: ['google_ads'] },
-    { label: 'Google Shopping (Merchant Center)', sources: ['google_shopping'] },
+    { label: 'Merchant Center (free listings)', sources: ['google_shopping'] },
     { label: 'Google search (not an ad)', sources: ['google_search'] },
   ],
   whatsapp: [
@@ -238,7 +238,17 @@ export default function SourcesReport({ say, onAuthError, only = '', live = null
     return { ...c, list, ...mine.reduce(add, zero) }
   }).filter((g) => g.list.length)
   // The channel cards: every channel's totals (search and channel filter aside).
-  const channelCards = CHANNELS.filter((c) => c.key).map((c) => ({ ...c, ...all.filter((r) => r.channel === c.key).reduce(add, zero) }))
+  // The Google card split into paid Google Ads and free Merchant Center listings (owner, 8 Dec 2026).
+  const GOOGLE_SPLIT = [
+    { label: 'Google Ads', sources: ['google_ads'] },
+    { label: 'Merchant Center (free)', sources: ['google_shopping'] },
+    { label: 'Google search (free)', sources: ['google_search'] },
+  ]
+  const channelCards = CHANNELS.filter((c) => c.key).map((c) => {
+    const rowsOf = all.filter((r) => r.channel === c.key)
+    const split = c.key === 'google' ? GOOGLE_SPLIT.map((x) => ({ ...x, ...rowsOf.filter((r) => x.sources.includes(r.source)).reduce(add, zero) })).filter((x) => x.visits || x.orders) : []
+    return { ...c, ...rowsOf.reduce(add, zero), split }
+  })
     .filter((c) => c.visits || c.orders)
   const totalRevenue = channelCards.reduce((t, c) => t + c.revenue, 0)
   // A channel page: its totals and its platforms (search aside).
@@ -355,6 +365,9 @@ export default function SourcesReport({ say, onAuthError, only = '', live = null
                 <strong className="src-card-value">{rupees(c.revenue)}</strong>
                 <span className="src-card-note">{c.orders} order{c.orders === 1 ? '' : 's'} · {c.visits.toLocaleString('en-IN')} visits</span>
                 <span className="src-card-bar"><span style={{ width: totalRevenue ? `${(c.revenue / totalRevenue) * 100}%` : 0 }} /></span>
+                {c.split.length > 0 && <span className="src-card-split">{c.split.map((x) => (
+                  <span key={x.label}><span>{x.label}</span><strong>{rupees(x.revenue)}</strong><em>{x.orders} order{x.orders === 1 ? '' : 's'}</em></span>
+                ))}</span>}
               </button>
             ))}
             {!channelCards.length && <p className="wh-empty">No visits or orders in this period yet.</p>}
