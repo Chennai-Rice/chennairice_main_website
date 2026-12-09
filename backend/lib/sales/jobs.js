@@ -13,6 +13,7 @@ import { expireUnpaidOrders } from './checkout.js'
 import { issueMissingInvoices } from './operations.js'
 import { sendQueued } from './email.js'
 import { sendDailyDigest } from './digest.js'
+import { sendCampaignReports } from './campaign-report.js'
 import { sendCrmLeads } from '../crm.js'
 import { sendWhatsAppMessages } from '../whatsapp.js'
 import { sendNeodoveLeads } from '../neodove.js'
@@ -29,6 +30,8 @@ export async function runJobs() {
   const invoices = await issueMissingInvoices({ query }).catch((err) => ({ error: err.message }))
   // The team's alerts go out as one summary a day, at 9:00 India time.
   const digest = await sendDailyDigest({ query })
+  // The Meta campaigns report to the performance team, at 10:30 and 17:00 India time (campaign-report.js).
+  const campaignReport = await sendCampaignReports({ query }).catch((err) => ({ error: err.message }))
   // Abandoned cart reminder emails (cart-recovery.js), queued just before the mail goes out.
   const cartReminders = await sendCartReminders({ query })
   // "Payment didn't go through" with a Retry Payment link (cart-recovery.js).
@@ -73,5 +76,5 @@ export async function runJobs() {
   }
   // Cloud Centre: uptime of every site, alert emails, and at night one PageSpeed check (cloud-checks.js).
   const cloud = await runCloudChecks({ query })
-  return { expired, invoices, digest, cartReminders, paymentFailed, googleReview, email, journeys, crm, whatsapp, waAutomations, metaCapi, leadForms, neodove, settlements, cloud }
+  return { expired, invoices, digest, campaignReport, cartReminders, paymentFailed, googleReview, email, journeys, crm, whatsapp, waAutomations, metaCapi, leadForms, neodove, settlements, cloud }
 }
