@@ -31,7 +31,9 @@ export async function dashboard() {
          count(*) filter (where status in ('confirmed', 'packed') and placed_at < now() - interval '2 days')::int as unshipped,
          count(*) filter (where status = 'shipped' and shipped_at < now() - interval '7 days')::int as undelivered
        from orders`),
-    query(`select status, count(*)::int as n from email_outbox group by status`),
+    // Emails stopped on purpose (email.js STOPPED) are not counted as failed.
+    query(`select case when status = 'failed' and coalesce(last_error, '') like 'Stopped: %' then 'stopped' else status end as status,
+                  count(*)::int as n from email_outbox group by 1`),
   ])
   return {
     ordersByStatus: Object.fromEntries(byStatus.rows.map((r) => [r.status, r.n])),

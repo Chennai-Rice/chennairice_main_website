@@ -292,16 +292,17 @@ async function databaseReport(q) {
 
 /** What the website sends out (emails, Sales Daddy, WhatsApp, NeoDove): failed and still waiting. */
 async function deliveriesReport(q, days) {
-  const one = async (name, table) => {
+  // Emails stopped on purpose (no longer needed) are not failures (email.js STOPPED).
+  const one = async (name, table, failed = `status = 'failed'`) => {
     const { rows: [r] } = await q(
       `select count(*) filter (where status = 'sent' and created_at > now() - make_interval(days => $1))::int as sent,
-              count(*) filter (where status = 'failed' and created_at > now() - make_interval(days => $1))::int as failed,
+              count(*) filter (where ${failed} and created_at > now() - make_interval(days => $1))::int as failed,
               count(*) filter (where status = 'queued')::int as waiting,
               min(created_at) filter (where status = 'queued') as oldest_waiting
          from ${table}`, [days]).catch(() => ({ rows: [null] }))
     return r ? { name, ...r } : { name, sent: null, failed: null, waiting: null, oldest_waiting: null }
   }
-  return Promise.all([one('Emails', 'email_outbox'), one('Sales Daddy', 'crm_outbox'), one('WhatsApp', 'whatsapp_outbox'), one('NeoDove', 'neodove_outbox')])
+  return Promise.all([one('Emails', 'email_outbox', `status = 'failed' and coalesce(last_error, '') not like 'Stopped: %'`), one('Sales Daddy', 'crm_outbox'), one('WhatsApp', 'whatsapp_outbox'), one('NeoDove', 'neodove_outbox')])
 }
 
 // ---- Alerts ------------------------------------------------------------------------

@@ -581,10 +581,14 @@ export async function queueShippedEmail(db, order, shipment, { waitForTracking =
     [order.contact_email, mail.subject, mail.text, mail.html, mail.template, order.id, key, sendAfter])
 }
 
+// An email stopped on purpose (it was no longer needed) keeps status 'failed', which the table allows, but its
+// last_error starts with this, so the failure counts leave it out (10 Dec 2026: they were counted as failures).
+export const STOPPED = 'Stopped: '
+
 /** Stop shipped emails for a shipment that have not gone out (dispatch undone, or delivered first). */
 export async function cancelShippedEmails(db, shipmentId, reason, { onlyWaiting = false } = {}) {
   await db.query(
-    `update email_outbox set status = 'failed', last_error = $2
+    `update email_outbox set status = 'failed', last_error = '${STOPPED}' || $2
       where status = 'queued' and (dedupe_key = 'shipped:' || $1 or dedupe_key like 'shipped:' || $1 || ':%')
         ${onlyWaiting ? 'and send_after is not null' : ''}`,
     [shipmentId, reason])
@@ -652,7 +656,11 @@ export function emailProvider() {
 }
 export const canSendEmail = () => Boolean(emailProvider())
 
-/** Deliver queued mail. Gives up on a message after 5 failed attempts. */
+/**
+ * Deliver queued mail. A failed message is tried again later, each time waiting longer (10 min, 30 min, 2 h, 6 h),
+ * and given up after the 5th failure, about 9 hours on (10 Dec 2026). Before, the retries came every 10 minutes,
+ * so a mail-login problem of under an hour failed every email of that hour for good.
+ */
 export async function sendQueued(db, { limit = 25, orderNumber = null } = {}) {
   const provider = emailProvider()
   if (!provider) return { sent: 0, failed: 0, skipped: 'email not configured' }
@@ -681,10 +689,11 @@ export async function sendQueued(db, { limit = 25, orderNumber = null } = {}) {
     } catch (err) {
       failed++
       await db.query(
-        `update email_outbox set attempts = attempts + 1, last_error = $2,
-                status = case when attempts + 1 >= 5 then 'failed' else 'queued' end
+        `update email_outbox set attempts = attempts + 1, last_error = $2, locked_until = null,
+                status = case when attempts + 1 >= 5 then 'failed' else 'queued' end,
+                send_after = now() + make_interval(mins => (array[10, 30, 120, 360])[least(attempts + 1, 4)])
           where id = $1`,
-        [mail.id, err.message.slice(0, 500)]
+        [mail.id, String(err?.message || err).slice(0, 500)]
       )
     }
   }
