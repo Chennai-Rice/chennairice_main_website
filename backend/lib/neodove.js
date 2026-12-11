@@ -104,11 +104,11 @@ export const ROUTE_NAMES = { meta: 'Meta', google_ads: 'Google Ads', whatsapp: '
 // recorded it (lead_status.campaign: the Instant Form's campaign name, or the website link's utm_campaign). Until that
 // campaign's link is set, they go to the Meta campaign as before (never held back). Add a line here for another one.
 export const AD_CAMPAIGN_ROUTES = [
-  { route: 'meta_leads_10dec', match: ['120252748214900156', 'leads campaign 10/12/26'] },
+  { route: 'meta_leads_10dec', match: ['120252748214900156', 'leads campaign 10/12/26', 'leads campaign with otp 10/12/26'] },
 ]
 /** The NeoDove route of a Meta ad campaign that has its own NeoDove campaign (link set), or null. */
 export function adCampaignRoute(adCampaign) {
-  const c = String(adCampaign || '').trim().toLowerCase()
+  const c = String(adCampaign || '').trim().toLowerCase().replace(/\s+/g, ' ')
   if (!c) return null
   const hit = AD_CAMPAIGN_ROUTES.find((x) => x.match.includes(c))
   return hit && usable(routeEndpoint(hit.route)) ? hit.route : null

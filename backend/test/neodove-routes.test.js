@@ -38,3 +38,9 @@ test('a link that is not one clean https link is not used', () => {
   process.env[KEY] = 'pending'
   assert.equal(routeOf('signup', 'lead_form', 'Leads campaign 10/12/26'), 'meta')
 })
+
+test('the NeoDove campaign name "with OTP", and extra spaces, also match', () => {
+  process.env[KEY] = 'https://example.neodove.com/integration/abc'
+  assert.equal(routeOf('signup', 'lead_form', 'Leads campaign with OTP  10/12/26'), 'meta_leads_10dec')
+  assert.equal(routeOf('signup', 'lead_form', 'Leads  campaign 10/12/26'), 'meta_leads_10dec')
+})
