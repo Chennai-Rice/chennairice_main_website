@@ -95,17 +95,35 @@ const TEAM_ONLY = ['bulk_enquiry', 'spin_wheel', 'referral', 'contact']
 export const SOURCE_CAMPAIGNS = {
   meta: 'NEODOVE_ENDPOINT_META', google_ads: 'NEODOVE_ENDPOINT_GOOGLE_ADS', whatsapp: 'NEODOVE_ENDPOINT_WHATSAPP',
   cart: 'NEODOVE_ENDPOINT_CART', enquiry: 'NEODOVE_ENDPOINT_ENQUIRY',
+  meta_leads_10dec: 'NEODOVE_ENDPOINT_LEADS_10DEC',
 }
-export const ROUTE_NAMES = { meta: 'Meta', google_ads: 'Google Ads', whatsapp: 'WhatsApp', cart: 'Add to cart', enquiry: 'Enquiries' }
+export const ROUTE_NAMES = { meta: 'Meta', google_ads: 'Google Ads', whatsapp: 'WhatsApp', cart: 'Add to cart', enquiry: 'Enquiries', meta_leads_10dec: 'Meta Leads 10 Dec' }
+
+// ONE META AD CAMPAIGN, ITS OWN NEODOVE CAMPAIGN (owner, 11 Dec 2026): the sign-ups of "Leads campaign 10/12/26"
+// (website and Instant Form) go to their own NeoDove campaign, matched by the ad campaign's id or name as the lead
+// recorded it (lead_status.campaign: the Instant Form's campaign name, or the website link's utm_campaign). Until that
+// campaign's link is set, they go to the Meta campaign as before (never held back). Add a line here for another one.
+export const AD_CAMPAIGN_ROUTES = [
+  { route: 'meta_leads_10dec', match: ['120252748214900156', 'leads campaign 10/12/26'] },
+]
+/** The NeoDove route of a Meta ad campaign that has its own NeoDove campaign (link set), or null. */
+export function adCampaignRoute(adCampaign) {
+  const c = String(adCampaign || '').trim().toLowerCase()
+  if (!c) return null
+  const hit = AD_CAMPAIGN_ROUTES.find((x) => x.match.includes(c))
+  return hit && usable(routeEndpoint(hit.route)) ? hit.route : null
+}
 const routeEndpoint = (route) => String(process.env[SOURCE_CAMPAIGNS[route]] || '').trim()
 const ORGANIC = new Set(['facebook', 'instagram'])
 /** Source mode is on once any of the five campaign secrets exists (a placeholder value counts: it holds the leads). */
 export const sourceMode = () => Object.values(SOURCE_CAMPAIGNS).some((k) => String(process.env[k] || '').trim() !== '')
 /** The source campaign for a lead: its kind (signup, checkout_…, bulk_enquiry…) and, for a sign-up, where it came from. */
-export function routeOf(campaign, source) {
+export function routeOf(campaign, source, adCampaign = null) {
   if (campaign === 'checkout_payment' || campaign === 'checkout_details') return 'cart'
   if (campaign === 'signup') {
     const s = String(source || '')
+    const own = (/^meta_ads/.test(s) || s === 'lead_form') && adCampaignRoute(adCampaign)
+    if (own) return own
     // A Meta Instant Form lead (lead-forms.js) goes to the Meta campaign too (owner, 19 Nov 2026).
     if (/^meta_ads/.test(s) || ORGANIC.has(s) || s === 'lead_form') return 'meta'
     if (s === 'google_ads' || s === 'google_shopping') return 'google_ads'
@@ -438,7 +456,8 @@ export async function sendNeodoveLeads({ id = null, limit = 20, query = defaultQ
                         and campaign = any($3::text[])
                       order by created_at limit $2 for update skip locked)
         returning id, mobile, campaign, agent, payload, attempts, created_at,
-          (select l.source from lead_status l where l.mobile = neodove_outbox.mobile) as lead_source`,
+          (select l.source from lead_status l where l.mobile = neodove_outbox.mobile) as lead_source,
+          (select l.campaign from lead_status l where l.mobile = neodove_outbox.mobile) as lead_campaign`,
       [id, limit, campaigns]
     )
     rows.sort((a, b) => new Date(a.created_at) - new Date(b.created_at))
@@ -530,7 +549,7 @@ export async function sendNeodoveLeads({ id = null, limit = 20, query = defaultQ
       let result
       let agent = null
       let viaSource = false
-      const route = bySource ? routeOf(r.campaign, r.lead_source) : null
+      const route = bySource ? routeOf(r.campaign, r.lead_source, r.lead_campaign) : null
       const url = route ? routeEndpoint(route) : ''
       if (bySource && !usable(url) && !pool.length) {
         // That campaign's link is not set yet and there is no telecaller campaign to fall back on: keep the lead
@@ -542,7 +561,7 @@ export async function sendNeodoveLeads({ id = null, limit = 20, query = defaultQ
       }
       if (bySource && usable(url)) {
         viaSource = true
-        const extra = { Campaign: ROUTE_NAMES[route], ...(route === 'meta' && { Traffic: r.lead_source === 'lead_form' ? 'Lead form' : ORGANIC.has(r.lead_source) ? 'Organic' : 'Meta ad' }) }
+        const extra = { Campaign: ROUTE_NAMES[route], ...((route === 'meta' || route.startsWith('meta_')) && { Traffic: r.lead_source === 'lead_form' ? 'Lead form' : ORGANIC.has(r.lead_source) ? 'Organic' : 'Meta ad' }) }
         try { result = await post({ ...r.payload, ...extra }, url) } catch (err) { result = { status: 0, text: err.message } }
         agent = route
         if (r.agent !== route) await query('update neodove_outbox set agent = $2 where id = $1', [r.id, route]).catch(() => {})
