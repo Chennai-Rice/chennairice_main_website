@@ -83,7 +83,8 @@ import { recordJobRun } from '../../backend/lib/sales/api-usage.js'
 
 export const salesJobs = onSchedule(
   {
-    schedule: 'every 10 minutes', region: 'asia-south1', timeZone: 'Asia/Kolkata', memory: '256MiB', timeoutSeconds: 120,
+    // 512MiB since 11 Dec 2026: on 10 Dec runs went just over 256MiB (256–264) and were stopped mid-run ~46 times.
+    schedule: 'every 10 minutes', region: 'asia-south1', timeZone: 'Asia/Kolkata', memory: '512MiB', timeoutSeconds: 120,
     // NEODOVE_PAYMENT_ENDPOINT / NEODOVE_DETAILS_ENDPOINT: the two checkout NeoDove campaigns (journey-followup.js);
     // until one holds a real https URL its leads wait in the outbox.
     secrets: ['SMTP_PASS', 'DB_PASSWORD', 'SALESDADDY_API_KEY', 'ASKEVA_TOKEN', 'NEODOVE_ENDPOINT', 'NEODOVE_PAYMENT_ENDPOINT', 'NEODOVE_DETAILS_ENDPOINT', 'NEODOVE_ENDPOINT_GAYATHRI', 'NEODOVE_ENDPOINT_RAMYA', 'NEODOVE_ENDPOINT_LAVANYA', 'NEODOVE_ENDPOINT_META', 'NEODOVE_ENDPOINT_GOOGLE_ADS', 'NEODOVE_ENDPOINT_WHATSAPP', 'NEODOVE_ENDPOINT_CART', 'NEODOVE_ENDPOINT_ENQUIRY', 'NEODOVE_UPDATE_ENDPOINT_META', 'NEODOVE_UPDATE_ENDPOINT_GOOGLE_ADS', 'NEODOVE_UPDATE_ENDPOINT_WHATSAPP', 'NEODOVE_UPDATE_ENDPOINT_CART', 'NEODOVE_UPDATE_ENDPOINT_ENQUIRY', 'META_CAPI_TOKEN', 'WHATSAPP_TOKEN', 'META_ADS_TOKEN'], // the database, queued emails, CRM, WhatsApp, NeoDove and Meta Purchase retries
