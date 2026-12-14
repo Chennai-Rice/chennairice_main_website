@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import ExcelJS from 'exceljs'
-import { reportDue, reportPeriod, reportRows, googleReportEmail, googleReportWorkbook, sendGoogleReport, campaignName, MERCHANT, NO_CAMPAIGN } from '../lib/sales/google-report.js'
+import { dueSlot, reportPeriod, GOOGLE_REPORT_SLOTS, reportRows, googleReportEmail, googleReportWorkbook, sendGoogleReport, campaignName, MERCHANT, NO_CAMPAIGN } from '../lib/sales/google-report.js'
 
 const at = (s) => new Date(`${s}+05:30`)
 
@@ -23,13 +23,29 @@ const data = {
   ],
 }
 
-test('google report: due once a day from 9:30 India time, for two hours; covers the month up to yesterday', () => {
-  assert.equal(reportDue(at('2026-12-15T09:29:00')), false)
-  assert.equal(reportDue(at('2026-12-15T09:30:00')), true)
-  assert.equal(reportDue(at('2026-12-15T11:29:00')), true)
-  assert.equal(reportDue(at('2026-12-15T11:30:00')), false)
-  assert.deepEqual(reportPeriod(at('2026-12-15T09:30:00')), { from: '2026-12-01', to: '2026-12-14' })
-  assert.deepEqual(reportPeriod(at('2027-01-01T09:30:00')), { from: '2026-12-01', to: '2026-12-31' }) // the 1st: all of last month
+test('google report: due at 10:30 and 17:00 India time, for two hours; month so far plus yesterday / today', () => {
+  assert.equal(dueSlot(at('2026-12-15T10:29:00')), null)
+  assert.equal(dueSlot(at('2026-12-15T10:30:00')).label, '10:30 am')
+  assert.equal(dueSlot(at('2026-12-15T12:29:00')).label, '10:30 am')
+  assert.equal(dueSlot(at('2026-12-15T12:30:00')), null)
+  assert.equal(dueSlot(at('2026-12-15T17:05:00')).label, '5:00 pm')
+  assert.equal(dueSlot(at('2026-12-15T19:00:00')), null)
+  const [am, pm] = GOOGLE_REPORT_SLOTS
+  assert.deepEqual(reportPeriod(at('2026-12-15T10:30:00'), am), { from: '2026-12-01', to: '2026-12-15', focus: '2026-12-14', focusLabel: 'Yesterday', slotLabel: '10:30 am' })
+  assert.deepEqual(reportPeriod(at('2026-12-15T17:00:00'), pm), { from: '2026-12-01', to: '2026-12-15', focus: '2026-12-15', focusLabel: 'Today so far', slotLabel: '5:00 pm' })
+  // On the 1st the morning mail's "yesterday" is the last day of the month before.
+  assert.equal(reportPeriod(at('2027-01-01T10:30:00'), am).focus, '2026-12-31')
+})
+
+test('google report: the month table leaves out the day before the month; the focus day can be that day', () => {
+  const d = { ...data, from: '2026-12-05', to: '2026-12-13', focus: '2026-12-04', focusLabel: 'Yesterday', slotLabel: '10:30 am' }
+  d.signups = [...data.signups, { day: '2026-12-04', source: 'google_ads', campaign: 'search', n: 100 }]
+  assert.equal(reportRows(d).total.signups, 47) // 5–13 Dec only: the 100 on 4 Dec are not this period
+  assert.equal(reportRows(d, { day: '2026-12-04' }).total.signups, 100)
+  const mail = googleReportEmail(d)
+  assert.match(mail.subject, /\(10:30 am\)$/)
+  assert.match(mail.html, /Yesterday, 4 Dec 2026/)
+  assert.match(mail.html, /month so far, till 10:30 am/)
 })
 
 test('google report: campaign names, paid first by revenue, Merchant Center last, totals add up', () => {
@@ -86,14 +102,18 @@ test('google report: the Excel file has the summary, every day, every order and 
   assert.doesNotMatch(headers, /phone|mobile number|email|name\b/i)
 })
 
-test('google report: queued once a day with the Excel attachment, not before 9:30', async () => {
+test('google report: queued once per slot with the Excel attachment', async () => {
   const db = fakeDb()
-  assert.deepEqual(await sendGoogleReport({ query: db.query, now: at('2026-12-15T08:00:00') }), { sent: false, reason: 'not due' })
-  const r = await sendGoogleReport({ query: db.query, now: at('2026-12-15T09:40:00') })
-  assert.deepEqual(r, { sent: true, from: '2026-12-01', to: '2026-12-14' })
+  assert.deepEqual(await sendGoogleReport({ query: db.query, now: at('2026-12-15T09:40:00') }), { sent: false, reason: 'no slot due' })
+  const r = await sendGoogleReport({ query: db.query, now: at('2026-12-15T10:40:00') })
+  assert.deepEqual(r, { sent: true, slot: '10:30 am', from: '2026-12-01', to: '2026-12-15' })
   const insert = db.calls.find((c) => /insert into email_outbox/.test(c.sql))
   assert.equal(insert.params[0], 'performance@chennairiceindustries.com')
-  assert.deepEqual(JSON.parse(insert.params[7]), [{ kind: 'google_report', from: '2026-12-01', to: '2026-12-14' }])
-  assert.equal(insert.params[6], 'google-report:2026-12-15')
-  assert.deepEqual(await sendGoogleReport({ query: db.query, now: at('2026-12-15T09:50:00') }), { sent: false, reason: 'already queued' })
+  assert.deepEqual(JSON.parse(insert.params[7]), [{ kind: 'google_report', from: '2026-12-01', to: '2026-12-15' }])
+  assert.equal(insert.params[6], 'google-report:2026-12-15:1030')
+  assert.match(insert.params[1], /\(10:30 am\)$/)
+  assert.deepEqual(await sendGoogleReport({ query: db.query, now: at('2026-12-15T11:50:00') }), { sent: false, reason: 'already queued' })
+  const pm = await sendGoogleReport({ query: db.query, now: at('2026-12-15T17:10:00') })
+  assert.equal(pm.slot, '5:00 pm')
+  assert.equal(db.calls.filter((c) => /insert into email_outbox/.test(c.sql)).at(-1).params[6], 'google-report:2026-12-15:1700')
 })
