@@ -406,7 +406,7 @@ export async function contestLeads(db, { days, from, to } = {}) {
 /**
  * Ad campaigns → All-in-one report (Nov 2026): for each channel (Meta ads, Google Ads, Google search, WhatsApp,
  * Direct, Other) in the period — revenue, paid orders, average order value, website visits, and the leads funnel:
- * new leads (contest sign-ups, WhatsApp chats, expo QR; one per mobile per channel), how many converted (a paid
+ * new leads (contest sign-ups, Meta lead forms, WhatsApp chats, expo QR; one per mobile per channel), how many converted (a paid
  * order on that mobile after they became a lead), the revenue from them, and the conversion rate.
  */
 export const CHANNEL_ORDER = ['meta', 'google_ads', 'google_search', 'whatsapp', 'direct', 'other']
@@ -438,9 +438,15 @@ export async function channelReport(db, { days, from, to } = {}) {
     c.orders += r.orders || 0
     c.visits += r.visits || 0
   }
+  // Meta's Instant Form leads are Meta leads too (owner, 14 Dec 2026). Added here only, so the other "New leads"
+  // counts stay as they are.
+  const { rows: forms } = await db.query(
+    `select mobile as phone, 'meta_ads' as source, coalesce(created_at_sd, saved_at) as created_at
+       from lead_forms where ${inRange('coalesce(created_at_sd, saved_at)', 1, 2)}`,
+    [range.from, range.to])
   // One lead per mobile per channel, from when they first came in that channel.
   const first = new Map()
-  for (const l of leads) {
+  for (const l of [...leads, ...forms]) {
     const m = String(l.phone || '').replace(/\D/g, '').slice(-10)
     if (m.length < 10) continue
     const k = channelKey(l.source, l.campaign) + '|' + m
