@@ -44,6 +44,16 @@ async function buildAttachments(mail) {
       })
       continue
     }
+    // The daily Google campaigns report's details (google-report.js), built when the mail goes out.
+    if (a.kind === 'google_report' && a.from && a.to) {
+      const { googleReportWorkbook } = await import('./google-report.js')
+      files.push({
+        filename: `Google campaigns ${a.from} to ${a.to}.xlsx`,
+        content: await googleReportWorkbook({ from: a.from, to: a.to }),
+        contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      })
+      continue
+    }
     // The GST credit note of an approved refund (refund-requests.js).
     if (a.kind === 'credit_note' && a.creditNoteId) {
       const { creditNoteDetail } = await import('./refund-requests.js')
