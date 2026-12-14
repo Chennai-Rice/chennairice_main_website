@@ -33,7 +33,7 @@ export async function runJobs() {
   const digest = await sendDailyDigest({ query })
   // The Meta campaigns report to the performance team, at 10:30 and 17:00 India time (campaign-report.js).
   const campaignReport = await sendCampaignReports({ query }).catch((err) => ({ error: err.message }))
-  // The Google campaigns report with its Excel details, once a day at 9:30 India time (google-report.js).
+  // The Google campaigns report with its Excel details, at 10:30 and 17:00 India time (google-report.js).
   const googleReport = await sendGoogleReport({ query }).catch((err) => ({ error: err.message }))
   // Abandoned cart reminder emails (cart-recovery.js), queued just before the mail goes out.
   const cartReminders = await sendCartReminders({ query })

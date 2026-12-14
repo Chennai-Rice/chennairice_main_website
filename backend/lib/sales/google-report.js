@@ -1,23 +1,26 @@
-// The Google campaigns report, emailed once a day at 9:30 India time to the performance team
-// (owner, 14 Dec 2026). The same table as db/google-campaign-table.js:
+// The Google campaigns report, emailed twice a day, at 10:30 and 17:00 India time, to the performance
+// team (owner, 14 Dec 2026). The same table as db/google-campaign-table.js:
 //
 //   Campaign | Website sign-ups | Purchases | Revenue
 //
-// for the month so far up to yesterday (whole days only; on the 1st it is the whole of last month),
-// plus the same table for yesterday alone. From what the website itself recorded: the ad link's
+// for the month so far (today up to the time it is sent), plus the same table for one day: yesterday
+// in the 10:30 mail (a whole day), today so far in the 17:00 mail. From what the website itself recorded: the ad link's
 // utm_campaign (traffic source google_ads) and Merchant Center free listings (google_shopping).
 // Purchases are paid orders, not cancelled or returned.
 //
 // The attachment is an Excel file built when the mail goes out (email.js, kind 'google_report'):
 // Summary, By day, Orders, Sign-ups and Website visits. No customer names, phones or emails.
 //
-// The 10-minute job (jobs.js) calls sendGoogleReport(); it goes out once a day, within two hours of
-// 9:30. The recipient is GOOGLE_REPORT_EMAIL, else CAMPAIGN_REPORT_EMAIL, else
+// The 10-minute job (jobs.js) calls sendGoogleReport(); each slot goes out once, within two hours of
+// its time. The recipient is GOOGLE_REPORT_EMAIL, else CAMPAIGN_REPORT_EMAIL, else
 // performance@chennairiceindustries.com.
 import { query as defaultQuery } from '../db.js'
 import { queueEmail } from './email.js'
 
-export const GOOGLE_REPORT_AT = { h: 9, m: 30, label: '9:30 am' }
+export const GOOGLE_REPORT_SLOTS = [
+  { h: 10, m: 30, label: '10:30 am', focus: 'yesterday' },
+  { h: 17, m: 0, label: '5:00 pm', focus: 'today' },
+]
 const WINDOW_MIN = 120
 const recipient = () => process.env.GOOGLE_REPORT_EMAIL || process.env.CAMPAIGN_REPORT_EMAIL || 'performance@chennairiceindustries.com'
 
@@ -47,40 +50,45 @@ export function campaignName(source, campaign) {
 
 const istDay = (d) => new Date(d.getTime() + 330 * 60000).toISOString().slice(0, 10)
 
-/** The period for a report sent at `now`: 1st of yesterday's month → yesterday. Pure. */
-export function reportPeriod(now = new Date()) {
+/**
+ * The period for a report sent at `now`: the 1st of this month → today, and the one day shown on its own
+ * (yesterday for the morning slot, today for the evening one). Pure.
+ */
+export function reportPeriod(now = new Date(), slot = GOOGLE_REPORT_SLOTS[0]) {
+  const today = istDay(now)
   const yesterday = istDay(new Date(now.getTime() - 864e5))
-  return { from: yesterday.slice(0, 8) + '01', to: yesterday }
+  const focus = slot.focus === 'today' ? today : yesterday
+  return { from: today.slice(0, 8) + '01', to: today, focus, focusLabel: slot.focus === 'today' ? 'Today so far' : 'Yesterday', slotLabel: slot.label }
 }
 
-/** True when the daily report is due: 9:30 India time has passed today, by no more than two hours. */
-export function reportDue(now = new Date()) {
+/** The slot due now, if any: its time has passed today, by no more than two hours. */
+export function dueSlot(now = new Date()) {
   const d = new Date(now.getTime() + 330 * 60000)
   const min = d.getUTCHours() * 60 + d.getUTCMinutes()
-  const at = GOOGLE_REPORT_AT.h * 60 + GOOGLE_REPORT_AT.m
-  return min >= at && min < at + WINDOW_MIN
+  return GOOGLE_REPORT_SLOTS.find((s) => min >= s.h * 60 + s.m && min < s.h * 60 + s.m + WINDOW_MIN) || null
 }
 
 const SOURCES = `('google_ads', 'google_shopping')`
 const PAID_ORDER = `payment_status in ('paid', 'partially_refunded') and status not in ('cancelled', 'returned') and placed_at is not null`
 
-/** Per-day counts by source + campaign tag for the period. */
-export async function googleReportData({ query = defaultQuery, from, to }) {
+/** Per-day counts by source + campaign tag for the period (and the focus day, when it is before it). */
+export async function googleReportData({ query = defaultQuery, from, to, focus = null, focusLabel = '', slotLabel = '' }) {
+  const start = focus && focus < from ? focus : from
   const [visits, signups, orders] = await Promise.all([
     query(`select day::text as day, source, coalesce(campaign, '') as campaign, sum(visits)::int as n from traffic_visits
-            where source in ${SOURCES} and day between $1::date and $2::date group by 1, 2, 3`, [from, to]),
+            where source in ${SOURCES} and day between $1::date and $2::date group by 1, 2, 3`, [start, to]),
     query(`select (created_at at time zone 'Asia/Kolkata')::date::text as day, source, coalesce(campaign, '') as campaign, count(*)::int as n
              from contest_leads
             where source in ${SOURCES} and (created_at at time zone 'Asia/Kolkata')::date between $1::date and $2::date
-            group by 1, 2, 3`, [from, to]),
+            group by 1, 2, 3`, [start, to]),
     query(`select (placed_at at time zone 'Asia/Kolkata')::date::text as day, traffic_source as source, coalesce(traffic_campaign, '') as campaign,
                   count(*)::int as n, coalesce(sum(total_paise), 0)::bigint as paise
              from orders
             where traffic_source in ${SOURCES} and ${PAID_ORDER}
               and (placed_at at time zone 'Asia/Kolkata')::date between $1::date and $2::date
-            group by 1, 2, 3`, [from, to]),
+            group by 1, 2, 3`, [start, to]),
   ])
-  return { from, to, visits: visits.rows, signups: signups.rows, orders: orders.rows }
+  return { from, to, focus, focusLabel, slotLabel, visits: visits.rows, signups: signups.rows, orders: orders.rows }
 }
 
 const blank = (name) => ({ name, free: name === MERCHANT, visits: 0, signups: 0, purchases: 0, paise: 0 })
@@ -90,7 +98,7 @@ const add = (t, r) => ({ ...t, visits: t.visits + r.visits, signups: t.signups +
 export function reportRows(data, { day = null } = {}) {
   const rows = new Map()
   const row = (r) => { const name = campaignName(r.source, r.campaign); if (!rows.has(name)) rows.set(name, blank(name)); return rows.get(name) }
-  const keep = (r) => !day || r.day === day
+  const keep = (r) => (day ? r.day === day : r.day >= data.from && r.day <= data.to)
   for (const r of data.visits.filter(keep)) row(r).visits += Number(r.n)
   for (const r of data.signups.filter(keep)) row(r).signups += Number(r.n)
   for (const r of data.orders.filter(keep)) { const x = row(r); x.purchases += Number(r.n); x.paise += Number(r.paise) }
@@ -115,13 +123,16 @@ const shortDay = (iso) => new Date(iso + 'T00:00:00Z').toLocaleDateString('en-IN
 export function googleReportEmail(data) {
   const period = data.from === data.to ? dayLabel(data.to) : `${shortDay(data.from)} – ${dayLabel(data.to)}`
   const month = reportRows(data)
-  const yday = reportRows(data, { day: data.to })
-  const subject = `Google campaigns report: ${period}`
+  const focus = data.focus || data.to
+  const focusLabel = data.focusLabel || 'Yesterday'
+  const yday = reportRows(data, { day: focus })
+  const subject = `Google campaigns report: ${period}${data.slotLabel ? ' (' + data.slotLabel + ')' : ''}`
+  const sofar = data.slotLabel ? ` (month so far, till ${data.slotLabel})` : ' (month so far)'
 
   const lines = (t) => [...t.paid, ...(t.paid.length ? [t.paidTotal] : []), ...t.free, t.total]
   const textRow = (r) => `${r.name}: sign-ups ${n(r.signups)} · purchases ${n(r.purchases)} · revenue ${inr(r.paise)}`
   const text = `Google campaigns, ${period}\n\n${lines(month).map(textRow).join('\n')}\n\n` +
-    `Yesterday (${shortDay(data.to)})\n\n${lines(yday).map(textRow).join('\n')}\n\n` +
+    `${focusLabel} (${shortDay(focus)})\n\n${lines(yday).map(textRow).join('\n')}\n\n` +
     'Purchases: paid orders, not cancelled or returned. Details in the attached Excel file.'
 
   const th = 'padding:8px 10px;border:1px solid #d9d2c5;background:#6e1420;color:#fff;font-size:13px;'
@@ -144,9 +155,9 @@ ${tr(t.total, true)}
   const html = `<!DOCTYPE html><html><body style="margin:0;padding:20px;background:#faf7f2;font-family:Arial,Helvetica,sans-serif;">
 <div style="max-width:760px;margin:0 auto;background:#fff;border:1px solid #e4ddd0;border-radius:8px;padding:20px;">
 <h2 style="margin:0 0 4px;color:#6e1420;font-size:20px;">Google campaigns report</h2>
-<p style="margin:0;color:#6b5d52;font-size:13px;">${esc(period)} (month so far, up to yesterday)</p>
+<p style="margin:0;color:#6b5d52;font-size:13px;">${esc(period)}${esc(sofar)}</p>
 ${table(month, `Google campaigns, ${period}`)}
-${table(yday, `Yesterday, ${dayLabel(data.to)}`)}
+${table(yday, `${focusLabel}, ${dayLabel(focus)}`)}
 <p style="margin:14px 0 0;color:#6b5d52;font-size:12px;line-height:1.5;">Purchases: paid orders, not cancelled or returned.
 Sign-ups and orders are counted from the ad link's campaign tag; Merchant Center is the free product listings.<br>
 The attached Excel file has every day, every order and every sign-up.</p>
@@ -243,17 +254,19 @@ export async function googleReportWorkbook({ from, to }, { query = defaultQuery 
   return Buffer.from(await wb.xlsx.writeBuffer())
 }
 
-/** Called every 10 minutes: queue today's report once, after 9:30 India time. */
+/** Called every 10 minutes: queue the report for the slot that is due (10:30, 17:00 India time), once. */
 export async function sendGoogleReport({ query = defaultQuery, now = new Date() } = {}) {
-  if (!reportDue(now)) return { sent: false, reason: 'not due' }
-  const key = `google-report:${istDay(now)}`
+  const slot = dueSlot(now)
+  if (!slot) return { sent: false, reason: 'no slot due' }
+  const key = `google-report:${istDay(now)}:${slot.h}${String(slot.m).padStart(2, '0')}`
   const { rows: [done] } = await query('select 1 from email_outbox where dedupe_key = $1', [key])
   if (done) return { sent: false, reason: 'already queued' }
-  const { from, to } = reportPeriod(now)
-  const data = await googleReportData({ query, from, to })
+  const period = reportPeriod(now, slot)
+  const { from, to } = period
+  const data = await googleReportData({ query, ...period })
   await queueEmail({ query }, {
     to: recipient(), ...googleReportEmail(data), dedupeKey: key,
     attachments: [{ kind: 'google_report', from, to }],
   })
-  return { sent: true, from, to }
+  return { sent: true, slot: slot.label, from, to }
 }
