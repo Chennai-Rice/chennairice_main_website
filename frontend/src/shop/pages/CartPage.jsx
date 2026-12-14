@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from "react";
-import { Link } from "react-router-dom";
+import { Link, Navigate } from "react-router-dom";
 import SiteLayout from "../layouts/SiteLayout.jsx";
 import CartRow from "../components/CartRow.jsx";
 import { useCart } from "../hooks/useCart.jsx";
@@ -37,6 +37,9 @@ export default function CartPage() {
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isEmpty]);
+
+  // An empty cart has nothing to show: go straight to the products page (owner, 12 Dec 2026).
+  if (isEmpty) return <Navigate to="/rice-products" replace />;
 
   return (
     <SiteLayout skipTo="cart-heading" skipLabel="Skip to cart" cartIsCurrent>
