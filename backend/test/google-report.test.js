@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import ExcelJS from 'exceljs'
-import { dueSlot, reportPeriod, GOOGLE_REPORT_SLOTS, reportRows, googleReportEmail, googleReportWorkbook, sendGoogleReport, campaignName, MERCHANT, NO_CAMPAIGN } from '../lib/sales/google-report.js'
+import { dueSlot, reportPeriod, GOOGLE_REPORT_SLOTS, reportRows, googleReportEmail, googleReportWorkbook, sendGoogleReport, campaignName, MERCHANT, NO_CAMPAIGN, cartRows, cartCampaign, CART_UNKNOWN } from '../lib/sales/google-report.js'
 
 const at = (s) => new Date(`${s}+05:30`)
 
@@ -68,6 +68,34 @@ test('google report: campaign names, paid first by revenue, Merchant Center last
   assert.match(mail.text, /Merchant Center \(free listings\): sign-ups 4 · purchases 21/)
 })
 
+const journeys = [
+  // PMax order, paid
+  { stage: 'purchased', steps: { cart: 1, checkout: 1, details: 1, payment: 1 }, value_paise: 112200, utm_source: 'google', order_source: 'google_ads', order_campaign: 'cri_kitchidi_ponni_pmax_dec26', payment_status: 'paid', total_paise: 112200, order_status: 'delivered', started_at: '2026-12-13T05:00:00Z', items: [{ id: 'x', name: 'Kitchidi Ponni 5 kg', qty: 2 }] },
+  // signed up from Search, filled details, no order
+  { stage: 'details', steps: { cart: 1, checkout: 1, details: 1 }, value_paise: 59900, utm_source: 'google', lead_source: 'google_ads', lead_campaign: 'search', started_at: '2026-12-12T05:00:00Z' },
+  // Google link, cart only, nobody known
+  { stage: 'cart', steps: { cart: 1 }, value_paise: 129900, utm_source: 'google', started_at: '2026-12-12T06:00:00Z' },
+  // signed up from PMax but the order came from WhatsApp: not a Google purchase
+  { stage: 'purchased', steps: { cart: 1 }, value_paise: 59900, utm_source: 'whatsapp', order_source: 'whatsapp', lead_source: 'google_ads', lead_campaign: 'cri_kitchidi_ponni_pmax_dec26', payment_status: 'paid', total_paise: 59900, order_status: 'placed', started_at: '2026-12-11T06:00:00Z' },
+  // Merchant Center, payment failed
+  { stage: 'failed', steps: { cart: 1, checkout: 1, details: 1, payment: 1 }, value_paise: 49900, utm_source: 'google_shopping', order_source: 'google_shopping', payment_status: 'failed', started_at: '2026-12-10T06:00:00Z' },
+]
+
+test('google report: add to cart by campaign; an order from elsewhere is not a Google purchase', () => {
+  assert.equal(cartCampaign(journeys[3]), null)
+  assert.equal(cartCampaign(journeys[2]), CART_UNKNOWN)
+  const c = cartRows(journeys)
+  assert.deepEqual(c.rows.map((r) => r.name), ["CRI · PMax · Kitchidi Ponni · Sales · 4 Dec'26", 'CRI · Search · Kitchidi Ponni · Sales', CART_UNKNOWN, MERCHANT])
+  assert.deepEqual([c.rows[0].carts, c.rows[0].bought, c.rows[0].paise], [1, 1, 112200])
+  assert.deepEqual([c.rows[1].details, c.rows[1].payment, c.rows[1].bought], [1, 0, 0])
+  assert.deepEqual([c.rows[3].payment, c.rows[3].bought], [1, 0]) // failed payment: reached payment, not bought
+  assert.deepEqual([c.total.carts, c.total.checkout, c.total.details, c.total.payment, c.total.bought, c.total.cartPaise], [4, 3, 3, 2, 1, 351900])
+  const mail = googleReportEmail({ ...data, carts: c })
+  assert.match(mail.html, /Add to cart from Google, 1 Dec – 13 Dec 2026/)
+  assert.match(mail.html, /₹3,519/)
+  assert.match(mail.text, /Total: carts 4 · checkout 3 · details 3 · payment 2 · bought 1 \(25%\)/)
+})
+
 /** A stand-in database: answers by the table the SQL reads. */
 function fakeDb(outbox = new Set()) {
   const calls = []
@@ -79,6 +107,7 @@ function fakeDb(outbox = new Set()) {
     if (/from orders o\b/.test(sql) && /order_number/.test(sql)) {
       return { rows: [{ order_number: 'CR-20261213-ABCDE', placed_at: '2026-12-13T05:00:00Z', traffic_source: 'google_ads', campaign: 'search', ad: 'kw', total_paise: 59900, status: 'delivered', city: 'Chennai', pincode: '600001', items: '1 × Kitchidi Ponni 5 kg', repeat: false }] }
     }
+    if (/from checkout_journeys/.test(sql)) return { rows: journeys }
     if (/from contest_leads l/.test(sql)) return { rows: [{ created_at: '2026-12-12T05:00:00Z', source: 'google_shopping', campaign: '', ad: '', landing: '/shop', phone_verified: true, bought_at: '2026-12-13T05:00:00Z' }] }
     if (/from contest_leads/.test(sql)) return { rows: data.signups }
     if (/from orders/.test(sql)) return { rows: data.orders }
@@ -92,12 +121,14 @@ test('google report: the Excel file has the summary, every day, every order and 
   const buf = await googleReportWorkbook({ from: '2026-12-01', to: '2026-12-13' }, { query })
   const wb = new ExcelJS.Workbook()
   await wb.xlsx.load(buf)
-  assert.deepEqual(wb.worksheets.map((w) => w.name), ['Summary', 'By day', 'Orders', 'Sign-ups', 'Website visits'])
+  assert.deepEqual(wb.worksheets.map((w) => w.name), ['Summary', 'By day', 'Orders', 'Sign-ups', 'Add to cart', 'Carts', 'Website visits'])
   const summary = wb.getWorksheet('Summary')
   const last = [...Array(summary.rowCount).keys()].map((i) => summary.getRow(i + 1).getCell(1).value).indexOf('Total') + 1
   assert.equal(summary.getRow(last).getCell(5).value, 27484)
   assert.equal(wb.getWorksheet('Orders').getRow(2).getCell(1).value, 'CR-20261213-ABCDE')
   assert.equal(wb.getWorksheet('Sign-ups').getRow(2).getCell(4).value, 'Yes')
+  assert.equal(wb.getWorksheet('Carts').rowCount, 5) // header + the 4 Google carts
+  assert.equal(wb.getWorksheet('Add to cart').getRow(6).getCell(2).value, 4) // total carts
   const headers = wb.worksheets.flatMap((w) => w.getRow(1).values).join(' ')
   assert.doesNotMatch(headers, /phone|mobile number|email|name\b/i)
 })
@@ -112,6 +143,7 @@ test('google report: queued once per slot with the Excel attachment', async () =
   assert.deepEqual(JSON.parse(insert.params[7]), [{ kind: 'google_report', from: '2026-12-01', to: '2026-12-15' }])
   assert.equal(insert.params[6], 'google-report:2026-12-15:1030')
   assert.match(insert.params[1], /\(10:30 am\)$/)
+  assert.match(insert.params[3], /Add to cart from Google/) // the HTML has the cart table
   assert.deepEqual(await sendGoogleReport({ query: db.query, now: at('2026-12-15T11:50:00') }), { sent: false, reason: 'already queued' })
   const pm = await sendGoogleReport({ query: db.query, now: at('2026-12-15T17:10:00') })
   assert.equal(pm.slot, '5:00 pm')

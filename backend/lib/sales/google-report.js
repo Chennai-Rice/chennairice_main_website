@@ -9,7 +9,8 @@
 // Purchases are paid orders, not cancelled or returned.
 //
 // The attachment is an Excel file built when the mail goes out (email.js, kind 'google_report'):
-// Summary, By day, Orders, Sign-ups and Website visits. No customer names, phones or emails.
+// Summary, By day, Orders, Sign-ups, Add to cart, Carts and Website visits. No customer names, phones or emails.
+// The email also has an Add to cart table (checkout journeys from Google, by campaign, month so far).
 //
 // The 10-minute job (jobs.js) calls sendGoogleReport(); each slot goes out once, within two hours of
 // its time. The recipient is GOOGLE_REPORT_EMAIL, else CAMPAIGN_REPORT_EMAIL, else
@@ -113,6 +114,79 @@ export function reportRows(data, { day = null } = {}) {
   }
 }
 
+// ── Add to cart ─────────────────────────────────────────────────────────────────────────────────────────
+// Checkout journeys (Add to cart → Checkout → Details → Payment → Bought) that came from Google. A journey keeps
+// only the link's utm_source, so its campaign is its order's campaign tag, else the shopper's website sign-up
+// (same mobile), else "Google · campaign not known" (a Google ad or a Google search click). A cart whose order
+// says it came from somewhere else is not counted, so Bought here agrees with Purchases above.
+export const CART_UNKNOWN = 'Google · campaign not known (ad or search)'
+const R10 = (c) => `right(regexp_replace(coalesce(${c}, ''), '[^0-9]', '', 'g'), 10)`
+
+/** The Google checkout journeys started in the period. */
+export async function googleCartData({ query = defaultQuery, from, to }) {
+  const { rows } = await query(
+    `select j.stage, j.steps, j.items, j.value_paise, j.city, j.pincode, j.started_at, j.traffic_source as utm_source, j.order_number,
+            o.traffic_source as order_source, o.traffic_campaign as order_campaign, o.payment_status, o.total_paise, o.status as order_status,
+            l.source as lead_source, l.campaign as lead_campaign
+       from checkout_journeys j
+       left join orders o on o.id = j.order_id
+       left join lateral (select source, campaign from contest_leads c
+                           where j.contact_phone is not null and ${R10('c.phone')} = ${R10('j.contact_phone')}
+                           order by created_at limit 1) l on true
+      where (j.started_at at time zone 'Asia/Kolkata')::date between $1::date and $2::date
+        and (lower(coalesce(j.traffic_source, '')) ~ '(google|gads|adwords|merchant|gmc)'
+             or o.traffic_source in ${SOURCES}
+             or (j.contact_phone is not null and l.source in ${SOURCES}))
+      order by j.started_at`, [from, to])
+  return rows
+}
+
+const GOOGLE = ['google_ads', 'google_shopping']
+const cartPaid = (r) => ['paid', 'partially_refunded'].includes(r.payment_status) && !['cancelled', 'returned'].includes(r.order_status)
+const STEP_ORDER = ['cart', 'checkout', 'details', 'payment']
+
+/** The campaign a cart counts under, or null when its order says it did not come from Google. Pure. */
+export function cartCampaign(r) {
+  if (GOOGLE.includes(r.order_source)) return campaignName(r.order_source, r.order_campaign)
+  if (r.order_source && !/^google/.test(r.order_source)) return null
+  if (GOOGLE.includes(r.lead_source)) return campaignName(r.lead_source, r.lead_campaign)
+  if (/merchant|gmc|shopping/i.test(r.utm_source || '')) return MERCHANT
+  return CART_UNKNOWN
+}
+
+/** True when the cart got at least as far as `step`. Pure. */
+export function cartReached(r, step) {
+  if (cartPaid(r) || r.stage === 'purchased') return true
+  const at = STEP_ORDER.indexOf(step)
+  const stageAt = ['cancelled', 'failed'].includes(r.stage) ? 3 : STEP_ORDER.indexOf(r.stage)
+  return stageAt >= at || STEP_ORDER.slice(at).some((x) => (r.steps || {})[x])
+}
+
+/** How far a cart got, in words. Pure. */
+export const cartFurthest = (r) => (cartPaid(r) ? 'Bought'
+  : { cart: 'Added to cart', checkout: 'Went to checkout', details: 'Filled details', payment: 'Started payment', cancelled: 'Payment cancelled', failed: 'Payment failed', purchased: 'Bought' }[r.stage] || r.stage)
+
+/** The add-to-cart table: one row per campaign ("not known", then Merchant Center, last) and a total. Pure. */
+export function cartRows(journeys) {
+  const by = new Map()
+  const blankCart = (name) => ({ name, carts: 0, checkout: 0, details: 0, payment: 0, bought: 0, paise: 0, cartPaise: 0 })
+  const list = journeys.map((r) => ({ ...r, campaign: cartCampaign(r) })).filter((r) => r.campaign)
+  for (const r of list) {
+    if (!by.has(r.campaign)) by.set(r.campaign, blankCart(r.campaign))
+    const x = by.get(r.campaign)
+    x.carts++
+    if (cartReached(r, 'checkout')) x.checkout++
+    if (cartReached(r, 'details')) x.details++
+    if (cartReached(r, 'payment')) x.payment++
+    if (cartPaid(r)) { x.bought++; x.paise += Number(r.total_paise || 0) }
+    x.cartPaise += Number(r.value_paise || 0)
+  }
+  const rank = (r) => (r.name === MERCHANT ? 2 : r.name === CART_UNKNOWN ? 1 : 0)
+  const rows = [...by.values()].sort((a, b) => rank(a) - rank(b) || b.carts - a.carts)
+  const total = rows.reduce((t, r) => { for (const k of ['carts', 'checkout', 'details', 'payment', 'bought', 'paise', 'cartPaise']) t[k] += r[k]; return t }, blankCart('Total'))
+  return { list, rows, total }
+}
+
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
 const n = (v) => Number(v).toLocaleString('en-IN')
 const inr = (paise) => '₹' + Math.round(Number(paise) / 100).toLocaleString('en-IN')
@@ -131,8 +205,12 @@ export function googleReportEmail(data) {
 
   const lines = (t) => [...t.paid, ...(t.paid.length ? [t.paidTotal] : []), ...t.free, t.total]
   const textRow = (r) => `${r.name}: sign-ups ${n(r.signups)} · purchases ${n(r.purchases)} · revenue ${inr(r.paise)}`
+  const carts = data.carts || null
+  const pct = (a, b) => (b ? Math.round((a * 100) / b) + '%' : '–')
+  const cartText = carts ? `Add to cart, ${period}\n\n` + [...carts.rows, carts.total].map((r) =>
+    `${r.name}: carts ${n(r.carts)} · checkout ${n(r.checkout)} · details ${n(r.details)} · payment ${n(r.payment)} · bought ${n(r.bought)} (${pct(r.bought, r.carts)}) · cart value ${inr(r.cartPaise)}`).join('\n') + '\n\n' : ''
   const text = `Google campaigns, ${period}\n\n${lines(month).map(textRow).join('\n')}\n\n` +
-    `${focusLabel} (${shortDay(focus)})\n\n${lines(yday).map(textRow).join('\n')}\n\n` +
+    `${focusLabel} (${shortDay(focus)})\n\n${lines(yday).map(textRow).join('\n')}\n\n` + cartText +
     'Purchases: paid orders, not cancelled or returned. Details in the attached Excel file.'
 
   const th = 'padding:8px 10px;border:1px solid #d9d2c5;background:#6e1420;color:#fff;font-size:13px;'
@@ -152,20 +230,35 @@ ${t.paid.length ? tr(t.paidTotal, true) : ''}
 ${t.free.map((r) => tr(r)).join('\n')}
 ${tr(t.total, true)}
 </table>`
+  const ctr = (r, bold = false) => {
+    const b = bold ? 'font-weight:bold;background:#f6f0e6;' : ''
+    const c = (v) => `<td style="${num}${b}">${esc(v)}</td>`
+    return `<tr><td style="${td}${b}">${esc(r.name)}</td>${c(n(r.carts))}${c(n(r.checkout))}${c(n(r.details))}${c(n(r.payment))}` +
+      `${c(n(r.bought))}${c(pct(r.bought, r.carts))}${c(inr(r.cartPaise))}</tr>`
+  }
+  const cartTable = carts ? `<h3 style="margin:18px 0 8px;color:#6e1420;font-size:16px;">${esc(`Add to cart from Google, ${period}`)}</h3>
+<table style="border-collapse:collapse;width:100%;">
+<tr><th style="${th}text-align:left;">Campaign</th>${['Added to cart', 'Went to checkout', 'Filled details', 'Started payment', 'Bought', 'Cart → bought', 'Cart value']
+    .map((h) => `<th style="${th}text-align:right;">${h}</th>`).join('')}</tr>
+${carts.rows.map((r) => ctr(r)).join('\n')}
+${ctr(carts.total, true)}
+</table>
+<p style="margin:6px 0 0;color:#6b5d52;font-size:12px;line-height:1.5;">"Campaign not known": carts from a Google link with no order or sign-up yet, so a Google ad cannot be told from a Google search.</p>` : ''
   const html = `<!DOCTYPE html><html><body style="margin:0;padding:20px;background:#faf7f2;font-family:Arial,Helvetica,sans-serif;">
 <div style="max-width:760px;margin:0 auto;background:#fff;border:1px solid #e4ddd0;border-radius:8px;padding:20px;">
 <h2 style="margin:0 0 4px;color:#6e1420;font-size:20px;">Google campaigns report</h2>
 <p style="margin:0;color:#6b5d52;font-size:13px;">${esc(period)}${esc(sofar)}</p>
 ${table(month, `Google campaigns, ${period}`)}
 ${table(yday, `${focusLabel}, ${dayLabel(focus)}`)}
+${cartTable}
 <p style="margin:14px 0 0;color:#6b5d52;font-size:12px;line-height:1.5;">Purchases: paid orders, not cancelled or returned.
 Sign-ups and orders are counted from the ad link's campaign tag; Merchant Center is the free product listings.<br>
-The attached Excel file has every day, every order and every sign-up.</p>
+The attached Excel file has every day, every order, every sign-up and every cart.</p>
 </div></body></html>`
   return { subject, text, html, template: 'google_report' }
 }
 
-/** The Excel attachment for a period: Summary, By day, Orders, Sign-ups, Website visits. */
+/** The Excel attachment for a period: Summary, By day, Orders, Sign-ups, Add to cart, Carts, Website visits. */
 export async function googleReportWorkbook({ from, to }, { query = defaultQuery } = {}) {
   const data = await googleReportData({ query, from, to })
   const [{ rows: orders }, { rows: signups }] = await Promise.all([
@@ -246,6 +339,23 @@ export async function googleReportWorkbook({ from, to }, { query = defaultQuery 
     bought: l.bought_at && new Date(l.bought_at) >= new Date(l.created_at) ? when(l.bought_at) : 'Not yet', landing: l.landing || '',
   })))
 
+  const carts = cartRows(await googleCartData({ query, from, to }))
+  const pctX = (a, b) => (b ? Math.round((a * 100) / b) : '')
+  sheet('Add to cart', [
+    { header: 'Campaign', key: 'name', width: 46 }, { header: 'Added to cart', key: 'carts', width: 13 }, { header: 'Went to checkout', key: 'checkout', width: 16 },
+    { header: 'Filled details', key: 'details', width: 14 }, { header: 'Started payment', key: 'payment', width: 15 }, { header: 'Bought', key: 'bought', width: 9 },
+    { header: 'Cart → bought %', key: 'rate', width: 15 }, { header: 'Cart value', key: 'cv', width: 13, money: true }, { header: 'Revenue', key: 'rev', width: 12, money: true },
+  ], [...carts.rows, carts.total].map((r) => ({ ...r, rate: pctX(r.bought, r.carts), cv: r.cartPaise / 100, rev: r.paise / 100 })))
+  sheet('Carts', [
+    { header: 'Started', key: 'at', width: 18 }, { header: 'Campaign', key: 'campaign', width: 44 }, { header: 'How far', key: 'far', width: 18 },
+    { header: 'Items', key: 'items', width: 44 }, { header: 'Cart value', key: 'cv', width: 12, money: true }, { header: 'City', key: 'city', width: 16 },
+    { header: 'Pincode', key: 'pin', width: 10 }, { header: 'Order', key: 'order', width: 22 }, { header: 'Link source (utm_source)', key: 'utm', width: 22 },
+  ], carts.list.map((r) => ({
+    at: when(r.started_at), campaign: r.campaign, far: cartFurthest(r),
+    items: (Array.isArray(r.items) ? r.items : []).map((i) => `${i.qty} × ${i.name || i.id}`).join(', '),
+    cv: r.value_paise ? Number(r.value_paise) / 100 : null, city: r.city || '', pin: r.pincode || '', order: r.order_number || '', utm: r.utm_source || '',
+  })))
+
   const visits = new Map()
   for (const v of data.visits) { const k = v.day + '|' + campaignName(v.source, v.campaign); visits.set(k, (visits.get(k) || 0) + Number(v.n)) }
   sheet('Website visits', [{ header: 'Date', key: 'day', width: 12 }, { header: 'Campaign', key: 'campaign', width: 46 }, { header: 'Visits', key: 'n', width: 10 }],
@@ -264,6 +374,7 @@ export async function sendGoogleReport({ query = defaultQuery, now = new Date() 
   const period = reportPeriod(now, slot)
   const { from, to } = period
   const data = await googleReportData({ query, ...period })
+  data.carts = cartRows(await googleCartData({ query, from, to }))
   await queueEmail({ query }, {
     to: recipient(), ...googleReportEmail(data), dedupeKey: key,
     attachments: [{ kind: 'google_report', from, to }],
