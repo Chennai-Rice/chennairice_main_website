@@ -97,22 +97,26 @@ export default function DiscountCode({
     <div className="discount-box">
       {offerNote}
       <label className="discount-label" htmlFor="discount-code">
-        <span className="discount-tag" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z" /><circle cx="7.5" cy="7.5" r="1.5" />
-          </svg>
-        </span>
         Have an offer code?
         <span className="discount-sub">Apply it here and save more on this order</span>
       </label>
-      <div className="discount-entry">
+      {/* A ticket (owner's sample, 17 Dec 2026): notched ends, a double edge, the % ticket icon, a line, the box and a round Apply. */}
+      <div className="discount-ticket-edge"><div className="discount-ticket">
+      <div className="discount-ticket-line"><div className="discount-entry">
+        <span className="discount-tag" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z" />
+            <path d="M9 9h.01" /><path d="m15 9-6 6" /><path d="M15 15h.01" />
+          </svg>
+        </span>
+        <span className="discount-divider" aria-hidden="true" />
         <input
           id="discount-code"
           className="discount-input"
           value={text}
           onChange={(e) => setText(e.target.value.toUpperCase())}
           onKeyDown={(e) => { if (e.key === "Enter") apply(e); }}
-          placeholder="Enter offer code"
+          placeholder="Enter code"
           autoComplete="off"
           autoCapitalize="characters"
           maxLength={24}
@@ -123,7 +127,8 @@ export default function DiscountCode({
         <button type="button" className="discount-apply" onClick={apply} disabled={disabled || !text.trim()}>
           {checking ? "Checking…" : "Apply"}
         </button>
-      </div>
+      </div></div>
+      </div></div>
       {applied && error && !phoneReady && NEEDS_PHONE.test(error) && (
         <p className="discount-hint" role="status">Enter your mobile number above to use this code.</p>
       )}
