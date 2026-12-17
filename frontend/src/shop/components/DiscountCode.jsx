@@ -96,7 +96,15 @@ export default function DiscountCode({
   return (
     <div className="discount-box">
       {offerNote}
-      <label className="discount-label" htmlFor="discount-code">Have an offer code?</label>
+      <label className="discount-label" htmlFor="discount-code">
+        <span className="discount-tag" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z" /><circle cx="7.5" cy="7.5" r="1.5" />
+          </svg>
+        </span>
+        Have an offer code?
+        <span className="discount-sub">Apply it here and save more on this order</span>
+      </label>
       <div className="discount-entry">
         <input
           id="discount-code"
