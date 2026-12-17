@@ -298,6 +298,43 @@ test('Proceed to cart bar: the 2-bag strip, one tap adds the bag, turns green an
   await expect(page.locator('.checkout-bar')).toContainText('2 items in cart · ₹50 saved · Free delivery')
 })
 
+test('checkout: the "Have an offer code?" box applies RICE1111 (₹37 off) and a wrong code says why', async ({ page, tracking }) => {
+  void tracking
+  await page.addInitScript(() => localStorage.setItem('chennai-rice-cart', JSON.stringify([
+    { id: 'kitchidi-ponni-rice-5kg', name: 'Kitchidi Ponni Rice (5 kg)', tag: '1 Year Aged', price: 599, packKg: 5, deal: { qty: 2, save: 50 }, freeDelivery: true, qty: 2 }])))
+  const sent = []
+  await page.route('**/api/checkout/quote', (route) => {
+    const b = route.request().postDataJSON()
+    sent.push(b.discountCode || '')
+    const ok = b.discountCode === 'RICE1111'
+    const off = ok ? 37 : 0
+    return route.fulfill({ json: { lines: [{ id: 'kitchidi-ponni-rice-5kg', packKg: 5, qty: 2, unitPrice: 599, lineTotal: 1148, deal: { qty: 2, save: 50 }, dealSaving: 50 }],
+      subtotal: 1148, shipping: b.pincode ? 0 : null, deliveryOptions: b.pincode ? [{ method: 'courier', charge: 0 }] : [], region: b.pincode ? { code: 'TN', name: 'Tamil Nadu' } : null,
+      ...(ok ? { discount: { code: 'RICE1111', amount: off, label: '₹37 off' } } : {}),
+      ...(b.discountCode && !ok ? { discountError: 'This code is not valid.' } : {}),
+      total: 1148 - off, currency: 'INR' } })
+  })
+  await page.goto('/checkout')
+  await page.locator('input[name=pincode]').fill('621005')
+  const box = page.locator('.discount-box')
+  await expect(box).toContainText('Have an offer code?')
+  await page.screenshot({ path: 'test-results/offer-code-1-box.png', fullPage: false })
+  await box.locator('#discount-code').fill('WRONG1')
+  await box.getByRole('button', { name: 'Apply' }).click()
+  await expect(page.locator('.discount-error')).toContainText('This code is not valid.')
+  await page.locator('.discount-error .discount-remove').click()
+  await page.locator('#discount-code').fill('rice1111')
+  await page.getByRole('button', { name: 'Apply' }).click()
+  const row = page.locator('.discount-row:not(.summary-offer)')
+  await expect(row).toContainText('RICE1111')
+  await expect(row).toContainText('−₹37')
+  await expect(page.locator('.summary-row--total')).toContainText('₹1,111')
+  expect(sent).toContain('RICE1111') // typed in small letters, sent in capitals
+  await page.screenshot({ path: 'test-results/offer-code-2-applied.png', fullPage: false })
+  // No Spin & Win wheel or "offer not applied" note: those stay off.
+  await expect(page.locator('.discount-pending')).toHaveCount(0)
+})
+
 test('checkout, Kitchidi Ponni 26 kg: courier ₹350 a bag highlighted as Safest delivery, our own team ₹100 a bag', async ({ page, tracking }) => {
   void tracking
   await page.addInitScript(() => localStorage.setItem('chennai-rice-cart', JSON.stringify([

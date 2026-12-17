@@ -12,13 +12,13 @@ import "./discountcode.css";
 const validTill = (d) => (d ? new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" }) : "");
 // The server's "Enter your mobile number above to use this code.": not an error before the number is typed.
 const NEEDS_PHONE = /mobile number above/i;
-const SHOW_CODE_BOX = false;
+const SHOW_CODE_BOX = true; // back on (owner, 17 Dec 2026) for WhatsApp campaign codes
 
 export default function DiscountCode({
   applied, discount, error, checking, onApply, onRemove, disabled,
   phoneReady = true, pendingOffer = null, autoRemoved = false, onRemoveAuto, onRestoreAuto,
 }) {
-  const [open, setOpen] = useState(Boolean(applied));
+  const [open, setOpen] = useState(true); // the box shows straight away, as in the owner's sample
   const [text, setText] = useState(applied || "");
   useEffect(() => {
     if (applied) { setOpen(true); setText(applied); }
@@ -82,7 +82,7 @@ export default function DiscountCode({
     return (
       <div className="discount-open">
         {offerNote}
-        <button type="button" className="discount-link" onClick={() => setOpen(true)} disabled={disabled}>Have a discount or referral code?</button>
+        <button type="button" className="discount-link" onClick={() => setOpen(true)} disabled={disabled}>Have an offer code?</button>
       </div>
     );
   }
@@ -96,7 +96,7 @@ export default function DiscountCode({
   return (
     <div className="discount-box">
       {offerNote}
-      <label className="discount-label" htmlFor="discount-code">Discount code, or a friend's referral code or mobile number</label>
+      <label className="discount-label" htmlFor="discount-code">Have an offer code?</label>
       <div className="discount-entry">
         <input
           id="discount-code"
@@ -104,7 +104,7 @@ export default function DiscountCode({
           value={text}
           onChange={(e) => setText(e.target.value.toUpperCase())}
           onKeyDown={(e) => { if (e.key === "Enter") apply(e); }}
-          placeholder="e.g. DIWALI50 or 98765 43210"
+          placeholder="Enter offer code"
           autoComplete="off"
           autoCapitalize="characters"
           maxLength={24}
@@ -117,7 +117,7 @@ export default function DiscountCode({
         </button>
       </div>
       {applied && error && !phoneReady && NEEDS_PHONE.test(error) && (
-        <p className="discount-hint" role="status">Enter your mobile number to unlock your offer.</p>
+        <p className="discount-hint" role="status">Enter your mobile number above to use this code.</p>
       )}
       {applied && error && !(!phoneReady && NEEDS_PHONE.test(error)) && (
         <p id="discount-error" className="discount-error" role="alert">
