@@ -24,6 +24,9 @@ export const DISCOUNT_CODE_KEY = "cr.checkout.code";
 // (Spin & Win prize, referral reward, referral link) is sent, so nothing is taken off and nothing is shown.
 // Set true to bring them all back.
 const CHECKOUT_OFFERS = false;
+// The "Offer code" box by itself (owner, 17 Dec 2026), for codes sent in WhatsApp campaigns such as RICE1111.
+// The Spin & Win wheel, own offers and referral rewards stay off with CHECKOUT_OFFERS.
+const CODE_BOX = true;
 function readDiscountCode() {
   try { return window.sessionStorage.getItem(DISCOUNT_CODE_KEY) || ""; } catch { return ""; }
 }
@@ -141,7 +144,7 @@ export default function CheckoutPage() {
     try { window.sessionStorage.setItem(DELIVERY_CHOICE_KEY, method); } catch { /* private mode: kept for this page only */ }
   }, []);
   const [savedCode, setDiscountCodeState] = useState(readDiscountCode);
-  const discountCode = CHECKOUT_OFFERS ? savedCode : "";
+  const discountCode = CHECKOUT_OFFERS || CODE_BOX ? savedCode : "";
   const setDiscountCode = useCallback((code) => { setDiscountCodeState(code); saveDiscountCode(code); }, []);
   // The customer's own offer (Spin & Win prize, referral reward) is used by itself once the mobile number is
   // typed; "Remove" turns that off for this number (a new number starts with it on again).
@@ -844,7 +847,7 @@ export default function CheckoutPage() {
                   onWon={() => { setSkipAutoFor(""); setQuoteRefresh((n) => n + 1); }}
                   disabled={busy}
                 />}
-                {CHECKOUT_OFFERS && <DiscountCode
+                {(CHECKOUT_OFFERS || CODE_BOX) && <DiscountCode
                   applied={discountCode}
                   discount={discount}
                   error={discountError}
@@ -852,13 +855,13 @@ export default function CheckoutPage() {
                   onApply={setDiscountCode}
                   onRemove={() => setDiscountCode("")}
                   phoneReady={mobile10.length === 10}
-                  pendingOffer={pendingOffer}
-                  autoRemoved={skipAutoOffer && !discountCode}
+                  pendingOffer={CHECKOUT_OFFERS ? pendingOffer : null}
+                  autoRemoved={CHECKOUT_OFFERS && skipAutoOffer && !discountCode}
                   onRemoveAuto={() => {
                     setSkipAutoFor(mobile10);
                     if (discount?.source === "spin") trackGoogleEcommerce("spin_code_removed", { value: discount.amount });
                   }}
-                  onRestoreAuto={() => setSkipAutoFor("")}
+                  onRestoreAuto={CHECKOUT_OFFERS ? () => setSkipAutoFor("") : undefined}
                   disabled={busy}
                 />}
                 <div className="summary-row summary-row--total">
