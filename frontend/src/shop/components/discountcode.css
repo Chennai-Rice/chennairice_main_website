@@ -12,57 +12,70 @@
   text-underline-offset: 3px;
   cursor: pointer;
 }
-/* Highlighted (owner, 17 Dec 2026): a gold dashed card so the offer code is easy to spot. */
-.discount-box {
-  margin: 8px 0 12px;
-  padding: 12px;
-  display: grid;
-  gap: 10px;
-  border: 1.5px dashed var(--gold-500, #c08a2d);
-  border-radius: 14px;
-  background: linear-gradient(135deg, #fff7e6 0%, #fdeccc 100%);
-  box-shadow: 0 2px 10px rgba(192, 138, 45, 0.15);
-}
-.discount-label {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  align-items: center;
-  column-gap: 8px;
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--maroon-600, #6e1b22);
-}
-.discount-tag {
-  grid-row: span 2;
-  display: inline-grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  background: var(--maroon-600, #6e1b22);
-  color: #fff;
-}
+/* The offer code as a ticket (owner's sample, 17 Dec 2026): notched ends cut with a mask, and the
+   double edge drawn round the cut shape with drop-shadows (a border would not follow the notches). */
+.discount-box { margin: 8px 0 12px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; }
+.discount-label { display: grid; font-size: 15px; font-weight: 700; color: var(--maroon-600, #6e1b22); }
 .discount-sub { font-size: 12.5px; font-weight: 500; color: var(--ink-700, #4e3a32); }
-.discount-entry { display: flex; gap: 8px; }
-.discount-input {
-  flex: 1;
-  min-width: 0;
-  padding: 10px 12px;
-  border: 1.5px solid var(--gold-500, #c08a2d);
-  border-radius: 10px;
+.discount-ticket-edge,
+.discount-ticket-line { --edge: var(--maroon-600, #6e1b22); }
+.discount-ticket-line { --edge: var(--gold-500, #c08a2d); }
+.discount-ticket-edge,
+.discount-ticket-line {
+  filter: drop-shadow(1.5px 0 0 var(--edge)) drop-shadow(-1.5px 0 0 var(--edge))
+          drop-shadow(0 1.5px 0 var(--edge)) drop-shadow(0 -1.5px 0 var(--edge));
+}
+.discount-ticket-edge { margin: 2px; }
+.discount-ticket-edge:focus-within { --edge: #8a2430; }
+.discount-ticket {
+  padding: 4px;
+  border-radius: 12px;
   background: #fff;
+  -webkit-mask: radial-gradient(circle 11px at 0 50%, #0000 98%, #000) left / 51% 100% no-repeat,
+                radial-gradient(circle 11px at 100% 50%, #0000 98%, #000) right / 51% 100% no-repeat;
+          mask: radial-gradient(circle 11px at 0 50%, #0000 98%, #000) left / 51% 100% no-repeat,
+                radial-gradient(circle 11px at 100% 50%, #0000 98%, #000) right / 51% 100% no-repeat;
+}
+/* The inner line keeps the same notch centre, 4px further in. */
+.discount-entry {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 8px 7px 20px;
+  border-radius: 9px;
+  background: linear-gradient(135deg, #fffaf0 0%, #fdeccc 100%);
+  -webkit-mask: radial-gradient(circle 17px at -4px 50%, #0000 98%, #000) left / 51% 100% no-repeat,
+                radial-gradient(circle 17px at calc(100% + 4px) 50%, #0000 98%, #000) right / 51% 100% no-repeat;
+          mask: radial-gradient(circle 17px at -4px 50%, #0000 98%, #000) left / 51% 100% no-repeat,
+                radial-gradient(circle 17px at calc(100% + 4px) 50%, #0000 98%, #000) right / 51% 100% no-repeat;
+}
+.discount-tag { display: inline-grid; flex: none; color: var(--maroon-600, #6e1b22); transform: rotate(-20deg); }
+.discount-divider { flex: none; align-self: stretch; width: 2px; margin: 2px 0; border-radius: 2px; background: var(--maroon-600, #6e1b22); }
+.discount-input {
+  flex: 1 1 0;
+  width: 0;
+  min-width: 0;
+  padding: 10px 4px;
+  border: 0;
+  background: transparent;
   font: inherit;
-  font-size: 15px;
+  font-size: 16px;
+  font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
+  color: var(--maroon-600, #6e1b22);
 }
-.discount-input:focus { outline: none; border-color: var(--maroon-600, #6e1b22); box-shadow: 0 0 0 3px rgba(110, 27, 34, 0.15); }
-.discount-input::placeholder { color: #9a8378; letter-spacing: 0.04em; }
-.discount-input[aria-invalid="true"] { border-color: #b3261e; }
+.discount-input:focus { outline: none; }
+.discount-input::placeholder { color: #9a8378; font-size: 15px; font-weight: 500; letter-spacing: 0.01em; }
+.discount-input[aria-invalid="true"] { color: #b3261e; }
 .discount-apply {
-  padding: 0 20px;
+  flex: none;
+  align-self: stretch;
+  min-height: 42px;
+  padding: 0 16px;
+  margin-right: 12px;
   border: 0;
-  border-radius: 10px;
+  border-radius: 999px;
   background: var(--maroon-600, #6e1b22);
   color: #fff;
   font: inherit;
