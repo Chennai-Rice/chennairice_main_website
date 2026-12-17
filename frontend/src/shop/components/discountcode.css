@@ -149,3 +149,9 @@
   display: inline-grid; place-items: center; width: 20px; height: 20px; margin-right: 4px;
   border-radius: 50%; background: #2f7a46; color: #fff; font-size: 12px;
 }
+/* The narrowest phones (360 px and below): a little less padding so "Enter code" shows in full. */
+@media (max-width: 380px) {
+  .discount-entry { gap: 6px; padding-left: 18px; }
+  .discount-apply { padding: 0 13px; margin-right: 11px; }
+  .discount-tag svg { width: 22px; height: 22px; }
+}
