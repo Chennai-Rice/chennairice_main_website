@@ -16,7 +16,7 @@ const SHOW_CODE_BOX = true; // back on (owner, 17 Dec 2026) for WhatsApp campaig
 
 export default function DiscountCode({
   applied, discount, error, checking, onApply, onRemove, disabled,
-  phoneReady = true, pendingOffer = null, autoRemoved = false, onRemoveAuto, onRestoreAuto,
+  phoneReady = true, pendingOffer = null, total = null, autoRemoved = false, onRemoveAuto, onRestoreAuto,
 }) {
   const [open, setOpen] = useState(true); // the box shows straight away, as in the owner's sample
   const [text, setText] = useState(applied || "");
@@ -50,7 +50,15 @@ export default function DiscountCode({
   }
 
   if (applied && discount) {
+    // After Apply (owner, 17 Dec 2026): say plainly what was saved and the final price before payment.
+    const success = discount.amount > 0 && (
+      <div className="summary-row discount-success" role="status">
+        <dt><span className="discount-success-tick" aria-hidden="true">✓</span> {discount.code} applied! You saved {formatRupees(discount.amount)}</dt>
+        {total != null && <dd><span className="discount-success-label">Final price</span> {formatRupees(total)}</dd>}
+      </div>
+    );
     return (
+      <>
       <div className="summary-row discount-row">
         <dt>
           Discount <span className="discount-code-chip">{discount.code}</span>
@@ -59,6 +67,8 @@ export default function DiscountCode({
         <dd>{discount.gift ? "FREE" : "−" + formatRupees(discount.amount)}</dd>
         {discount.gift && <p className="discount-gift">🎁 {discount.gift}, packed with your order</p>}
       </div>
+      {success}
+      </>
     );
   }
 

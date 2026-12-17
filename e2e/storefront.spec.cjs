@@ -298,7 +298,7 @@ test('Proceed to cart bar: the 2-bag strip, one tap adds the bag, turns green an
   await expect(page.locator('.checkout-bar')).toContainText('2 items in cart · ₹50 saved · Free delivery')
 })
 
-test('checkout: the "Have an offer code?" box applies RICE1111 (₹37 off) and a wrong code says why', async ({ page, tracking }) => {
+test('checkout: the "Have an offer code?" box applies SAVE87 (₹37 off, final ₹1,111) and a wrong code says why', async ({ page, tracking }) => {
   void tracking
   await page.addInitScript(() => localStorage.setItem('chennai-rice-cart', JSON.stringify([
     { id: 'kitchidi-ponni-rice-5kg', name: 'Kitchidi Ponni Rice (5 kg)', tag: '1 Year Aged', price: 599, packKg: 5, deal: { qty: 2, save: 50 }, freeDelivery: true, qty: 2 }])))
@@ -306,11 +306,11 @@ test('checkout: the "Have an offer code?" box applies RICE1111 (₹37 off) and a
   await page.route('**/api/checkout/quote', (route) => {
     const b = route.request().postDataJSON()
     sent.push(b.discountCode || '')
-    const ok = b.discountCode === 'RICE1111'
+    const ok = b.discountCode === 'SAVE87'
     const off = ok ? 37 : 0
     return route.fulfill({ json: { lines: [{ id: 'kitchidi-ponni-rice-5kg', packKg: 5, qty: 2, unitPrice: 599, lineTotal: 1148, deal: { qty: 2, save: 50 }, dealSaving: 50 }],
       subtotal: 1148, shipping: b.pincode ? 0 : null, deliveryOptions: b.pincode ? [{ method: 'courier', charge: 0 }] : [], region: b.pincode ? { code: 'TN', name: 'Tamil Nadu' } : null,
-      ...(ok ? { discount: { code: 'RICE1111', amount: off, label: '₹37 off' } } : {}),
+      ...(ok ? { discount: { code: 'SAVE87', amount: off, label: '₹37 off' } } : {}),
       ...(b.discountCode && !ok ? { discountError: 'This code is not valid.' } : {}),
       total: 1148 - off, currency: 'INR' } })
   })
@@ -323,13 +323,16 @@ test('checkout: the "Have an offer code?" box applies RICE1111 (₹37 off) and a
   await box.getByRole('button', { name: 'Apply' }).click()
   await expect(page.locator('.discount-error')).toContainText('This code is not valid.')
   await page.locator('.discount-error .discount-remove').click()
-  await page.locator('#discount-code').fill('rice1111')
+  await page.locator('#discount-code').fill('save87')
   await page.getByRole('button', { name: 'Apply' }).click()
   const row = page.locator('.discount-row:not(.summary-offer)')
-  await expect(row).toContainText('RICE1111')
+  await expect(row).toContainText('SAVE87')
   await expect(row).toContainText('−₹37')
   await expect(page.locator('.summary-row--total')).toContainText('₹1,111')
-  expect(sent).toContain('RICE1111') // typed in small letters, sent in capitals
+  const ok = page.locator('.discount-success')
+  await expect(ok).toContainText('SAVE87 applied! You saved ₹37')
+  await expect(ok).toContainText('Final price ₹1,111')
+  expect(sent).toContain('SAVE87') // typed in small letters, sent in capitals
   await page.screenshot({ path: 'test-results/offer-code-2-applied.png', fullPage: false })
   // No Spin & Win wheel or "offer not applied" note: those stay off.
   await expect(page.locator('.discount-pending')).toHaveCount(0)

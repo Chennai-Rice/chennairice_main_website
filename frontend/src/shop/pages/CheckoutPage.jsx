@@ -855,6 +855,7 @@ export default function CheckoutPage() {
                   onApply={setDiscountCode}
                   onRemove={() => setDiscountCode("")}
                   phoneReady={mobile10.length === 10}
+                  total={total}
                   pendingOffer={CHECKOUT_OFFERS ? pendingOffer : null}
                   autoRemoved={CHECKOUT_OFFERS && skipAutoOffer && !discountCode}
                   onRemoveAuto={() => {
