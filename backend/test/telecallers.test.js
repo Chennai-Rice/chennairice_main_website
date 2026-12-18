@@ -52,3 +52,25 @@ test('"Ordered Placed" and "2 bag order" count as ordered', async () => {
   for (const r of ['Ordered Placed', 'pink bag 2 bag order']) assert.equal(saysOrdered(r), true, r)
   for (const r of ['will place 2 bag order', 'need 2 bag order details', 'Customer need ping bag']) assert.equal(saysOrdered(r), false, r)
 })
+
+test('an order after 6 pm is credited to the telecaller who marks it ordered the next day', () => {
+  const N = Date.parse('2026-12-17T21:38:00+05:30') // 9:38 pm: the team has logged out
+  // never called before the order, marks it at 10:32 am next day
+  assert.equal(attribute([call('Ramya', 'Ordered', N + 13 * H)], [order('a', N)]).byOrder.get('a').name, 'Ramya')
+  // the same marks, but the order was in working hours: still nobody
+  const D = Date.parse('2026-12-17T11:00:00+05:30')
+  assert.equal(attribute([call('Ramya', 'Ordered', D + 5 * H)], [order('a', D)]).byOrder.size, 0)
+  // marked a day and a half later: too late
+  assert.equal(attribute([call('Ramya', 'Ordered', N + 30 * H)], [order('a', N)]).byOrder.size, 0)
+})
+
+test('a remark goes to the order it follows, not to an older order of the same customer', () => {
+  const old = Date.parse('2026-12-12T14:48:00+05:30'), night = Date.parse('2026-12-17T22:29:00+05:30')
+  const { byOrder } = attribute([call('Ramya', 'call back', old - 2 * H), call('Ramya', 'Ordered', night + 12 * H)], [order('old', old), order('night', night)])
+  assert.equal(byOrder.get('night').name, 'Ramya')
+  assert.equal(byOrder.has('old'), false)
+})
+
+test('misspelt "ordered" remarks count', () => {
+  for (const r of ['OREDED', 'done order', 'Orderd']) assert.equal(saysOrdered(r), true, r)
+})
