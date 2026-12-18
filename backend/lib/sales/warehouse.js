@@ -153,26 +153,37 @@ const PAID_ORDER = `o.payment_status in ('paid', 'partially_refunded') and o.sta
 const TEN = (c) => `right(regexp_replace(coalesce(${c}, ''), '[^0-9]', '', 'g'), 10)`
 const direct = (match) => `${PAID_ORDER}
   and coalesce(o.traffic_campaign, '') !~* '\\{\\{|<(campaign|ad)[-_ ]?(name|id)>' and (${match})`
-const customer = (match) => `${PAID_ORDER}
-  and o.customer_id in (
-    with bo as (
+// Each buyer's first source, once per statement. `o.customer_id in (subquery)` was run again for every order row and
+// held the database for minutes (18 Dec 2026), so the list filter uses ARRAY(subquery) (run once) and the counts below
+// join this CTE once for all of their columns.
+const CUSTOMER_SOURCES = `with bo as (
       select c.id as customer_id, mo.placed_at, mo.traffic_source, coalesce(nullif(${TEN('c.phone')}, ''), 'id:' || c.id::text) as pkey
         from customers c join orders mo on mo.customer_id = c.id
        where mo.status <> 'pending_payment' and exists (select 1 from order_items mi where mi.order_id = mo.id)
+    ), cl as (
+      -- one pass over the sign-ups and lead forms (a subquery per buyer re-read them for every buyer: minutes)
+      select ${TEN('phone')} as p, (array_agg(source order by created_at))[1] as source from contest_leads group by 1
+    ), lf as (
+      select distinct ${TEN('mobile')} as p from lead_forms
     ), b as (
-      select pkey, coalesce(nullif((select l.source from contest_leads l where ${TEN('l.phone')} = bo.pkey order by l.created_at limit 1), 'direct'),
-             case when exists (select 1 from lead_forms lf where ${TEN('lf.mobile')} = bo.pkey) then 'meta_ads' end,
-             (array_agg(traffic_source order by (traffic_source is not null and traffic_source <> 'direct') desc, placed_at asc nulls last))[1]) as source
-        from bo group by pkey
-    )
-    select bo.customer_id from bo join b using (pkey) where ${match})`
+      select bo.pkey, coalesce(nullif(cl.source, 'direct'),
+             case when lf.p is not null then 'meta_ads' end,
+             (array_agg(bo.traffic_source order by (bo.traffic_source is not null and bo.traffic_source <> 'direct') desc, bo.placed_at asc nulls last))[1]) as source
+        from bo left join cl on cl.p = bo.pkey left join lf on lf.p = bo.pkey
+       group by bo.pkey, cl.source, lf.p
+    )`
+const customer = (match) => `${PAID_ORDER}
+  and o.customer_id = any(array(
+    ${CUSTOMER_SOURCES}
+    select bo.customer_id from bo join b using (pkey) where ${match}))`
 const GOOGLE = `in ('google_ads', 'google_shopping')`
 const WHATSAPP = `in ('whatsapp', 'whatsapp_chat')`
 const WA_CAMPAIGN = isWaCampaign()
+const META_MATCH = (c) => `${c} ~ '^meta_ads' or ${c} in ('facebook', 'instagram')`
 const PURCHASE_FILTERS = {
   whatsapp_campaign: WA_CAMPAIGN,
   meta: direct(`o.traffic_source like 'meta\\_ads%' or (o.traffic_source in ('facebook', 'instagram') and btrim(coalesce(o.traffic_campaign, '')) <> '')`),
-  meta_customer: `${customer(`b.source ~ '^meta_ads' or b.source in ('facebook', 'instagram')`)} and not (${WA_CAMPAIGN})`,
+  meta_customer: `${customer(META_MATCH('b.source'))} and not (${WA_CAMPAIGN})`,
   google: direct(`o.traffic_source ${GOOGLE}`),
   google_customer: `${customer(`b.source ${GOOGLE}`)} and not (${WA_CAMPAIGN})`,
   whatsapp: direct(`o.traffic_source ${WHATSAPP}`),
@@ -196,8 +207,18 @@ export async function listWarehouseOrders(f = {}, { maxLimit = MAX_PAGE, money =
   let platformCounts = null
   if (f.telecallers === '1') {
     const base = where.join(' and ')
-    const cols = Object.entries(PURCHASE_FILTERS).map(([k, sql]) => `count(*) filter (where ${sql})::int as ${k}`)
-    ;({ rows: [platformCounts] } = await query(`select ${cols.join(', ')} from orders o where ${base}`, params))
+    // The "customer" columns read each buyer's source from one shared CTE (cs), not one subquery per column.
+    const byCs = (match) => `${PAID_ORDER} and (${match})`
+    const countFilters = {
+      ...PURCHASE_FILTERS,
+      meta_customer: `${byCs(META_MATCH('cs.source'))} and not (${WA_CAMPAIGN})`,
+      google_customer: `${byCs(`cs.source ${GOOGLE}`)} and not (${WA_CAMPAIGN})`,
+      whatsapp_customer: byCs(`cs.source ${WHATSAPP}`),
+    }
+    const cols = Object.entries(countFilters).map(([k, sql]) => `count(*) filter (where ${sql})::int as ${k}`)
+    ;({ rows: [platformCounts] } = await query(
+      `${CUSTOMER_SOURCES}, cs as (select distinct bo.customer_id, b.source from bo join b using (pkey))
+       select ${cols.join(', ')} from orders o left join cs on cs.customer_id = o.customer_id where ${base}`, params))
   }
   if (Object.hasOwn(PURCHASE_FILTERS, str(f.purchase))) where.push(PURCHASE_FILTERS[f.purchase])
 
@@ -429,6 +450,10 @@ export async function listWarehouseCustomers(f = {}, { maxLimit = 100 } = {}) {
         from customers c
         join orders o on o.customer_id = c.id
        where o.status <> 'pending_payment' and exists (select 1 from order_items i where i.order_id = o.id)
+    ), cl as (
+      -- Each mobile's first sign-up source, in one pass (a subquery per buyer re-read every sign-up for every buyer: minutes).
+      select right(regexp_replace(phone, '[^0-9]', '', 'g'), 10) as p, (array_agg(source order by created_at))[1] as source
+        from contest_leads group by 1
     ), buyers as (
       select (array_agg(id::text order by c_created, id))[1] as id,
              (array_agg(name order by placed_at desc nulls last, created_at desc))[1] as name,
@@ -443,15 +468,14 @@ export async function listWarehouseCustomers(f = {}, { maxLimit = 100 } = {}) {
              -- Where they first came from: the contest sign-up if they made one, else their earliest tagged order.
              coalesce(
                case when bool_or(wa) then 'whatsapp_campaign' end,
-               nullif((select l.source from contest_leads l
-                        where right(regexp_replace(l.phone, '[^0-9]', '', 'g'), 10) = bo.pkey limit 1), 'direct'),
+               nullif(cl.source, 'direct'),
                (array_agg(traffic_source order by (traffic_source is not null and traffic_source <> 'direct') desc, placed_at asc nulls last))[1]
              ) as source,
              bool_or(payment_status in ('paid', 'partially_refunded', 'refunded')) as converted,
-             pkey,
+             bo.pkey,
              max(coalesce(placed_at, created_at)) as recent
-        from bo
-       group by pkey
+        from bo left join cl on cl.p = bo.pkey
+       group by bo.pkey, cl.source
     ), signups_all as (
       select l.id::text as id, l.name, l.phone, l.email, null::text as city, null::text as state,
              0 as orders, 0 as packs, null::timestamptz as last_order_at, null::timestamptz as first_order_at,

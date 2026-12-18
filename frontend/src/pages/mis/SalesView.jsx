@@ -161,7 +161,7 @@ function Pick({ label, value, onChange, options, none = '' }) {
 /** The pack sizes in a KG cell ("5", "5 kg, 10kg", "1/2 kg" → ["5 kg","10 kg"]); text with no number gives none. */
 const kgTokens = (v) => [...new Set((String(v || '').match(/\d+(?:\.\d+)?/g) || []).map((n) => `${Number(n)} kg`))]
 
-const NO_FILTER = { type: '', brand: '', kg: '', source: '', manager: '', asm: '', telesales: '' }
+const NO_FILTER = { type: '', brand: '', kg: '', source: '', asm: '', telesales: '' }
 
 export default function SalesView({ sales = [], calls = [], filters }) {
   const [f, setF] = useState(NO_FILTER)
@@ -170,11 +170,11 @@ export default function SalesView({ sales = [], calls = [], filters }) {
   const all = useMemo(() => tabs.flatMap((t) => t.rows), [sales])
   const dated = useMemo(() => applyFilters(all, { month: filters.month, from: filters.from, to: filters.to }), [all, filters.month, filters.from, filters.to])
   const rows = useMemo(() => dated.filter((r) => (!f.type || r.type === f.type) && (!f.brand || r.brand === f.brand) && (!f.kg || kgTokens(r.kg).includes(f.kg)) && (!f.source || r.source === f.source)
-    && (!f.manager || r.manager === f.manager) && (!f.asm || r.asm === f.asm) && (!f.telesales || r.telesales === f.telesales)), [dated, f])
+    && (!f.asm || r.asm === f.asm) && (!f.telesales || r.telesales === f.telesales)), [dated, f])
   const opts = useMemo(() => {
     const u = (k) => [...new Set(dated.map((r) => r[k]).filter(Boolean))].sort((a, b) => String(a).localeCompare(String(b)))
     const kg = [...new Set(dated.flatMap((r) => kgTokens(r.kg)))].sort((a, b) => parseFloat(a) - parseFloat(b))
-    return { brand: u('brand'), kg, source: u('source'), manager: u('manager'), asm: u('asm'), telesales: u('telesales') }
+    return { brand: u('brand'), kg, source: u('source'), asm: u('asm'), telesales: u('telesales') }
   }, [dated])
 
   // Calls (CALLS tab): by phone number, last call per number, and the calls inside the chosen dates.
@@ -201,9 +201,11 @@ export default function SalesView({ sales = [], calls = [], filters }) {
 
   const byType = [['B2B', C.green], ['B2C', C.orange]].map(([t, color]) => ({ label: t, color, leads: rows.filter((r) => r.type === t).length, orders: sold.filter((r) => r.type === t).length, bill: sold.filter((r) => r.type === t).reduce((a, r) => a + r.bill, 0) }))
   const sources = useMemo(() => group(rows, 'source').sort((a, b) => b.leads - a.leads), [rows])
-  const telesales = useMemo(() => group(rows, 'telesales'), [rows])
-  const managers = useMemo(() => group(rows, 'manager'), [rows])
-  const asms = useMemo(() => group(rows, 'asm'), [rows])
+  // B2C is ranked by telecaller only, B2B by ASM only (owner, 18 Dec 2026).
+  const b2cRows = useMemo(() => rows.filter((r) => r.type === 'B2C'), [rows])
+  const b2bRows = useMemo(() => rows.filter((r) => r.type === 'B2B'), [rows])
+  const telesales = useMemo(() => group(b2cRows, 'telesales'), [b2cRows])
+  const asms = useMemo(() => group(b2bRows, 'asm'), [b2bRows])
 
   // Pending follow-ups: leads that are not sold, by days since the last call (or never called).
   const today = todayIst()
@@ -229,9 +231,9 @@ export default function SalesView({ sales = [], calls = [], filters }) {
   const dupPhones = [...phoneCount.values()].filter((n) => n > 1).length
   const quality = [
     ['Phone numbers repeated in more than one lead', dupPhones, 'Counted as separate leads'],
-    ['Sales with no Manager (blank or #REF!)', sold.filter((r) => r.manager === 'Not assigned').length, 'Shown as "Not assigned"'],
+    ['B2B sales with no ASM', b2bRows.filter((r) => r.sale && r.asm === 'Not assigned').length, 'Shown as "Not assigned"'],
     ['"Sale completed" with no bill value', rows.filter((r) => r.missingBill).length, 'Add the value to count them'],
-    ['Leads with no telesales name', rows.filter((r) => r.telesales === 'Not assigned').length, 'Shown as "Not assigned"'],
+    ['B2C leads with no telecaller name', b2cRows.filter((r) => r.telesales === 'Not assigned').length, 'Shown as "Not assigned"'],
     ['Leads with no phone number', rows.filter((r) => last10(r.phone).length < 10).length, 'Cannot be matched to calls'],
   ]
   const missing = rows.filter((r) => r.missingBill)
@@ -239,12 +241,12 @@ export default function SalesView({ sales = [], calls = [], filters }) {
 
   const topSource = sources[0]
   const topTele = telesales.find((g) => g.bill > 0)
-  const topMgr = managers.find((g) => g.bill > 0 && g.label !== 'Not assigned')
+  const topAsm = asms.find((g) => g.bill > 0 && g.label !== 'Not assigned')
   const b2bShare = pc(byType[0].orders, sold.length)
 
   const exportCsv = () => downloadCsv('mis-sales.csv',
-    ['Tab', 'Date', 'Telesales', 'Manager', 'ASM', 'Source', 'Customer', 'Phone', 'City', 'Product', 'KG', 'Qty', 'Bill value', 'Status', 'Remarks'],
-    rows.filter((r) => r.sale || r.missingBill).map((r) => [r.type, r.date, r.telesales, r.manager, r.asm, r.source, r.name, r.phone, r.city, r.product, r.kg, r.qty, r.bill, r.status, r.remark]))
+    ['Tab', 'Date', 'Telecaller (B2C)', 'ASM (B2B)', 'Source', 'Customer', 'Phone', 'City', 'Product', 'KG', 'Qty', 'Bill value', 'Status', 'Remarks'],
+    rows.filter((r) => r.sale || r.missingBill).map((r) => [r.type, r.date, r.telesales, r.asm, r.source, r.name, r.phone, r.city, r.product, r.kg, r.qty, r.bill, r.status, r.remark]))
 
   if (!sales.length) return <p className="mis-warn">The B2B / B2C tabs were not found in the sheet, so there is no sales data to show.</p>
 
@@ -252,7 +254,7 @@ export default function SalesView({ sales = [], calls = [], filters }) {
   return (
     <>
       <div className="sv-banner">
-        <div><strong>Lead &amp; Sales Dashboard</strong><span>B2B + B2C performance · from the sheet's B2B and B2C tabs</span></div>
+        <div><strong>Lead &amp; Sales Dashboard</strong><span>B2B (by ASM) + B2C (by telecaller) performance · from the sheet's B2B and B2C tabs</span></div>
         <button type="button" className="mis-btn" disabled={!sold.length && !missing.length} onClick={exportCsv}>Export sales</button>
       </div>
 
@@ -261,9 +263,8 @@ export default function SalesView({ sales = [], calls = [], filters }) {
         <Pick label="Brand" value={f.brand} onChange={setOne('brand')} options={opts.brand} none="No brand in the sheet yet" />
         <Pick label="KG" value={f.kg} onChange={setOne('kg')} options={opts.kg} none="No KG in the sheet" />
         <Pick label="Lead source" value={f.source} onChange={setOne('source')} options={opts.source} />
-        <Pick label="Manager" value={f.manager} onChange={setOne('manager')} options={opts.manager} />
         <Pick label="ASM" value={f.asm} onChange={setOne('asm')} options={opts.asm} />
-        <Pick label="Telesales" value={f.telesales} onChange={setOne('telesales')} options={opts.telesales} />
+        <Pick label="Telecaller" value={f.telesales} onChange={setOne('telesales')} options={opts.telesales} />
         {filtering && <button type="button" className="mis-link" onClick={() => setF(NO_FILTER)}>Clear</button>}
       </div>
 
@@ -322,12 +323,12 @@ export default function SalesView({ sales = [], calls = [], filters }) {
 
       <div className="mis-two">
         <section className="mis-panel">
-          <h2>Telesales performance</h2>
+          <h2>Telecaller performance (B2C)</h2>
           <Columns items={telesales.map((g) => ({ label: g.label, a: g.leads, b: g.sales }))} a="Leads" b="Orders" />
         </section>
         <section className="mis-panel">
-          <h2>Manager performance</h2>
-          <Columns items={managers.slice(0, 8).map((g) => ({ label: g.label, a: g.leads, b: g.sales }))} a="Leads" b="Orders" aColor={C.green} bColor={C.navy} />
+          <h2>ASM performance (B2B)</h2>
+          <Columns items={asms.slice(0, 8).map((g) => ({ label: g.label, a: g.leads, b: g.sales }))} a="Leads" b="Orders" aColor={C.green} bColor={C.navy} />
         </section>
       </div>
 
@@ -337,8 +338,8 @@ export default function SalesView({ sales = [], calls = [], filters }) {
           <div><strong>{inrShort(bill)}</strong><small>Order value in this selection</small></div>
           <div><strong>{b2bShare}%</strong><small>Orders from B2B</small></div>
           <div><strong>{topSource ? topSource.label : '–'}</strong><small>{topSource ? `Top source (${pc(topSource.leads, rows.length)}% of leads)` : 'Top source'}</small></div>
-          <div><strong>{topTele ? topTele.label : '–'}</strong><small>{topTele ? `Top telesales (${inr(topTele.bill)})` : 'Top telesales'}</small></div>
-          <div><strong>{topMgr ? topMgr.label : '–'}</strong><small>{topMgr ? `Top manager (${inr(topMgr.bill)})` : 'Top manager: none filled in the sheet'}</small></div>
+          <div><strong>{topTele ? topTele.label : '–'}</strong><small>{topTele ? `Top telecaller (${inr(topTele.bill)})` : 'Top telecaller'}</small></div>
+          <div><strong>{topAsm ? topAsm.label : '–'}</strong><small>{topAsm ? `Top ASM (${inr(topAsm.bill)})` : 'Top ASM: none with a sale yet'}</small></div>
         </div>
       </section>
 
@@ -354,19 +355,18 @@ export default function SalesView({ sales = [], calls = [], filters }) {
         </table>
       </section>
 
-      <Board title="Managers: who closed the most" hint="Ranked by bill value closed." list={managers} top={15} showSplit={!f.type} />
-      <Board title="Telesales: who sold the most" hint="The person in LEAD GENERATED BY, ranked by bill value." list={telesales} top={15} showSplit={!f.type} />
-      {asms.length > 0 && <Board title="ASM" list={asms} top={15} showSplit={false} />}
+      {telesales.length > 0 && <Board title="Telecallers (B2C): who sold the most" hint="The Telecaller Name in the B2C tab, ranked by order value." list={telesales} top={15} showSplit={false} />}
+      {asms.length > 0 && <Board title="ASM (B2B): who closed the most" hint="The ASM in the B2B tab, ranked by bill value." list={asms} top={15} showSplit={false} />}
 
       {missing.length > 0 && (
         <section className="mis-panel">
           <h2>{num(missing.length)} "Sale completed" with no bill value</h2>
           <div className="mis-scroll">
             <table className="mis-table">
-              <thead><tr><th>Date</th><th>Tab</th><th>Customer</th><th>Phone</th><th>Telesales</th><th>Product</th></tr></thead>
+              <thead><tr><th>Date</th><th>Tab</th><th>Customer</th><th>Phone</th><th>Telecaller / ASM</th><th>Product</th></tr></thead>
               <tbody>
                 {missing.slice(0, 50).map((r) => (
-                  <tr key={r.type + r.n}><td>{r.date}</td><td>{r.type}</td><td>{r.name}</td><td>{r.phone}</td><td>{r.telesales}</td><td>{r.product}</td></tr>
+                  <tr key={r.type + r.n}><td>{r.date}</td><td>{r.type}</td><td>{r.name}</td><td>{r.phone}</td><td>{r.telesales || r.asm}</td><td>{r.product}</td></tr>
                 ))}
               </tbody>
             </table>

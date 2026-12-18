@@ -17,8 +17,8 @@ import { httpError } from './util.js'
 import { buildSales } from './mis-sales.js'
 
 const SHEET_ID = () => process.env.MIS_SHEET_ID || '1J6J5zmeyEfM_RRHOy4HX6OKi8XFZ3fK4L1YtsyAKirM'
-// The Sales view has its own sheet (27 Nov 2026): calls and leads stay on the MIS sheet above.
-const SALES_SHEET_ID = () => process.env.MIS_SALES_SHEET_ID || '1Ko7zIlwzg1nNV9dkNRzFlicoOyxCwE_AOodBkT_GkVY'
+// The Sales view has its own sheet (owner's new B2B / B2C sheet, 18 Dec 2026; it replaces the 27 Nov one): calls and leads stay on the MIS sheet above.
+const SALES_SHEET_ID = () => process.env.MIS_SALES_SHEET_ID || '1FN34PmX12HL9fRZhDEomFv1KO2VpmmWmucbSE8cT07E'
 const SHEET_GID = () => String(process.env.MIS_SHEET_GID || '500982816') // the CALLS tab
 const LEADS_GID = () => String(process.env.MIS_LEADS_GID || '0') // the LEADS tab
 const SERVICE_ACCOUNT = 'api-backend@chennai-rice-website.iam.gserviceaccount.com'
