@@ -686,9 +686,10 @@ export default function OrdersView({ status, onStatus, prefs, say, onAuthError, 
                 <span role="cell" className="wh-td-customer">
                   <strong>{o.customer.name}</strong>
                   <a className="wh-phone" href={telHref(o.customer.phone)}>{o.customer.phone}</a>
-                  {(o.telecaller || o.waCampaign) && (
-                    <span className="wh-tc-badge wh-tc-badge--converted" title={o.telecaller?.remark ? `Remark: ${o.telecaller.remark}` : ''}>
-                      {o.waCampaign && o.telecaller ? `WhatsApp + Telecaller (${o.telecaller.name})` : o.waCampaign ? 'WhatsApp campaign' : `${o.telecaller.name} · Converted`}
+                  {/* The telecaller only: the platform is what the Platform filter is for (owner, 18 Dec 2026). */}
+                  {o.telecaller && (
+                    <span className="wh-tc-badge wh-tc-badge--converted" title={o.telecaller.remark ? `Remark: ${o.telecaller.remark}` : ''}>
+                      {`${o.telecaller.name} · Converted`}
                     </span>
                   )}
                 </span>
