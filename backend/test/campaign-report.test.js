@@ -33,3 +33,19 @@ test('campaign report: rows merge by campaign name, Meta lead counts win, total 
   assert.match(mail.html, /₹19,268/)
   assert.match(mail.text, /counted by Meta/)
 })
+
+test('campaign report: add to cart is its own column, merged into the campaign row', () => {
+  const data = {
+    from: '2026-12-01', to: '2026-12-17',
+    signups: [{ campaign: 'Sales campaign 3/12/26', n: 10 }], formLeads: [], meta: null,
+    carts: [{ campaign: 'sales campaign 3/12/26', n: 178 }, { campaign: 'Only carts', n: 4 }],
+    buyers: [{ campaign: 'Sales campaign 3/12/26', orders: 2, paise: 119800 }],
+  }
+  const { rows, total } = campaignRows(data)
+  assert.equal(rows.find((r) => r.campaign === 'Sales campaign 3/12/26').carts, 178)
+  assert.equal(rows.find((r) => r.campaign === 'Only carts').carts, 4)
+  assert.equal(total.carts, 182)
+  const mail = campaignReportEmail(data)
+  assert.match(mail.html, />Add to cart<\/th>/)
+  assert.match(mail.text, /Add to cart 178/)
+})

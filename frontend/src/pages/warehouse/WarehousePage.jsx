@@ -282,6 +282,8 @@ export default function WarehousePage() {
   const orders = canOpen('orders')
   const activeNav = shown
   const money = me.permissions?.includes('money.view')
+  // The amount of each order: also warehouse staff, who don't see revenue or reports.
+  const prices = me.permissions?.includes('order.price')
   const openOrders = (q) => {
     go('orders', 'all')
     setFocusQuery({ q, at: Date.now() })
@@ -373,7 +375,7 @@ export default function WarehousePage() {
 
         <main className="wh-content">
           {shown === 'accounts' && <AccountsView say={say} onAuthError={onAuthError} />}
-          {shown === 'dashboard' && <DashboardView say={say} onAuthError={onAuthError} go={go} money={money} me={me} />}
+          {shown === 'dashboard' && <DashboardView say={say} onAuthError={onAuthError} go={go} money={prices} me={me} />}
           {shown === 'orders' && (
             <OrdersView
               status={status}
@@ -382,7 +384,7 @@ export default function WarehousePage() {
               say={say}
               onAuthError={onAuthError}
               focusQuery={focusQuery}
-              money={money}
+              money={prices}
               readOnly={!warehouse}
               canDelete={perms.includes('order.delete')}
             />

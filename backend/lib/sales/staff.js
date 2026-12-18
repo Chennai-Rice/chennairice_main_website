@@ -68,6 +68,8 @@ const PERMISSIONS = {
   'issues.manage': ['owner', 'admin', 'it', 'sales', 'dispatch', 'inventory', 'warehouse'],
   // Money in the panel (order amounts, sales figures): owner and admin only.
   'money.view': ['owner', 'admin', 'it', 'accounts', 'performance'],
+  // The amount of each order, nothing more (no revenue or reports): also warehouse staff and telesales (owner, 16 Dec 2026).
+  'order.price': ['owner', 'admin', 'it', 'accounts', 'performance', 'warehouse', 'whatsapp'],
   // The Accounts section: invoices (GST register), payments, refunds.
   'accounts.view': ['owner', 'admin', 'it', 'accounts'],
   'inventory.view': ALL,

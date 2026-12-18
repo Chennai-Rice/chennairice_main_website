@@ -195,7 +195,7 @@ export function CustomersView({ say, onAuthError, onOpenOrders }) {
         </label>
         <label className="wh-filter"><span>Source</span>
           <span className="wh-select"><select value={source} onChange={(e) => setSource(e.target.value)}>
-            {['', 'Meta', 'WhatsApp', 'Expo QR', 'Google Ads', 'Google search', 'Direct'].map((key) => (
+            {['', 'Meta', 'WhatsApp', 'WhatsApp campaign', 'Expo QR', 'Google Ads', 'Google search', 'Direct'].map((key) => (
               <option key={key || 'any'} value={key}>{key || 'All sources'}</option>
             ))}
           </select></span>

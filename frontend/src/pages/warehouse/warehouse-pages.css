@@ -555,3 +555,6 @@
   .wh-acc-table--rr .wh-acc-tr { grid-template-columns: 1fr 1fr; }
   .wh-rr-find .wh-input { width: 100%; }
 }
+
+/* Orders: the telecaller who converted the order */
+.wh-tc-badge { justify-self: start; width: fit-content; max-width: 100%; margin-top: 4px; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; line-height: 1.4; background: #e4f1e2; color: #2d5c27; }

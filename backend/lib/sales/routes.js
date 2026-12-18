@@ -418,7 +418,7 @@ export function createSalesRouter({ verifyIdToken } = {}) {
   // ---- /warehouse page ----
   admin.get('/warehouse/dashboard', perm('warehouse.view'), wrap(async (req, res) => {
     res.set('Cache-Control', 'no-store')
-    res.json(await warehouseDashboard({ money: can(req.staff, 'money.view') }))
+    res.json(await warehouseDashboard({ money: can(req.staff, 'order.price') }))
   }))
   // The assistant in the dashboard's Quick actions card: questions answered from live data.
   admin.post('/warehouse/assistant', perm('warehouse.view'), rateLimit({ windowMs: 60000, max: 20 }), wrap(async (req, res) => {
@@ -480,7 +480,7 @@ export function createSalesRouter({ verifyIdToken } = {}) {
   admin.get('/warehouse/orders', permAny('warehouse.view', 'accounts.view'), wrap(async (req, res) => {
     assertTab(req.query.tab)
     res.set('Cache-Control', 'no-store')
-    res.json(await listWarehouseOrders(req.query, { money: can(req.staff, 'money.view') }))
+    res.json(await listWarehouseOrders(req.query, { money: can(req.staff, 'order.price'), revenue: can(req.staff, 'money.view') }))
   }))
   admin.get('/warehouse/customers', perm('customers.view'), wrap(async (req, res) => {
     res.set('Cache-Control', 'no-store')
@@ -896,7 +896,7 @@ export function createSalesRouter({ verifyIdToken } = {}) {
   admin.post('/whatsapp/bot/simulate', wa, wrap(async (req, res) => res.json(await simulateBot(req.body || {}))))
   // Phase 2: Inbox and Contacts
   admin.get('/whatsapp/chats', wa, wrap(async (req, res) => { noStore(res); res.json(await listChats(req.query, req.staff)) }))
-  admin.get('/whatsapp/chats/:phone', wa, wrap(async (req, res) => { noStore(res); res.json(await getChat(req.params.phone, req.staff, { money: can(req.staff, 'money.view') })) }))
+  admin.get('/whatsapp/chats/:phone', wa, wrap(async (req, res) => { noStore(res); res.json(await getChat(req.params.phone, req.staff, { money: can(req.staff, 'order.price') })) }))
   admin.post('/whatsapp/chats/:phone/reply', wa, wrap(async (req, res) => res.json(await replyText(req.params.phone, req.body?.text, req.staff))))
   // A picture or PDF for the chat: the file itself as the body, the caption and file name in the query.
   admin.post('/whatsapp/chats/:phone/media', wa, express.raw({ type: ['image/*', 'application/pdf'], limit: '16mb' }), wrap(async (req, res) => {

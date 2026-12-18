@@ -5,6 +5,8 @@
 //                     source meta_ads*), counted once per mobile number
 //   Lead-form leads   Meta Instant Form leads: Meta's own count when META_ADS_TOKEN is set, otherwise
 //                     the leads copied here from Sales Daddy (lead_forms), once per mobile number
+//   Add to cart       people who added to cart on the website in a visit that came from that campaign's ad
+//                     link (visitor_events + the visit's utm_campaign), bought or not (owner, 17 Dec 2026)
 //   Purchases/Revenue paid orders this month from buyers the Customers page counts as Meta: the
 //                     buyer's sign-up source, else their first tagged order; the campaign is the
 //                     sign-up's campaign, else the order's
@@ -14,6 +16,7 @@
 // CAMPAIGN_REPORT_EMAIL, default performance@chennairiceindustries.com.
 import { query as defaultQuery } from '../db.js'
 import { queueEmail } from './email.js'
+import { isWaCampaign } from './wa-campaign.js'
 
 export const REPORT_SLOTS = [{ h: 10, m: 30, label: '10:30 am' }, { h: 17, m: 0, label: '5:00 pm' }]
 const WINDOW_MIN = 120
@@ -73,15 +76,20 @@ export async function campaignReportData({ query = defaultQuery, now = new Date(
   const FROM = `'${fromDay}'::date::timestamp at time zone 'Asia/Kolkata'`
   const TO = `('${toDay}'::date + 1)::timestamp at time zone 'Asia/Kolkata'`
 
-  const [signups, formLeads, buyers, meta] = await Promise.all([
+  const [signups, formLeads, carts, buyers, meta] = await Promise.all([
     query(`select coalesce(nullif(campaign, ''), '${NO_CAMPAIGN}') as campaign, count(distinct ${R('phone')})::int as n
              from contest_leads where source ~ '^meta_ads' and created_at >= ${FROM} and created_at < ${TO} group by 1`),
     query(`select coalesce(nullif(campaign_name, ''), 'Lead forms (campaign not known)') as campaign, count(distinct ${R('mobile')})::int as n
              from lead_forms where created_at_sd >= ${FROM} and created_at_sd < ${TO} group by 1`),
+    query(`select s.utm_campaign as campaign, count(distinct e.visitor_id)::int as n
+             from visitor_events e join visitor_sessions s on s.session_id = e.session_id
+            where e.event_type = 'add_to_cart' and e.occurred_at >= ${FROM} and e.occurred_at < ${TO}
+              and lower(s.utm_source) ~ '^(fb|ig|facebook|instagram|meta|meta_ads.*)$' and btrim(coalesce(s.utm_campaign, '')) <> ''
+            group by 1`),
     // Same buyer rules as the Customers page (one buyer per mobile number).
     query(`
       with bo as (
-        select c.phone, o.id as order_id, o.placed_at, o.traffic_source, o.traffic_campaign, o.payment_status, o.total_paise,
+        select c.phone, o.id as order_id, o.placed_at, o.traffic_source, o.traffic_campaign, o.payment_status, o.total_paise, ${isWaCampaign()} as wa,
                coalesce(nullif(${R('c.phone')}, ''), 'id:' || c.id::text) as pkey
           from customers c join orders o on o.customer_id = c.id
          where o.status <> 'pending_payment' and exists (select 1 from order_items i where i.order_id = o.id)
@@ -90,8 +98,8 @@ export async function campaignReportData({ query = defaultQuery, now = new Date(
                coalesce(nullif((select l.source from contest_leads l where ${R('l.phone')} = bo.pkey order by l.created_at limit 1), 'direct'),
                   (array_agg(traffic_source order by (traffic_source is not null and traffic_source <> 'direct') desc, placed_at asc nulls last))[1]) as source,
                (array_agg(traffic_campaign order by (traffic_campaign is not null and traffic_campaign <> '') desc, placed_at asc nulls last))[1] as order_campaign,
-               count(distinct order_id) filter (where payment_status in ${PAID} and placed_at >= ${FROM} and placed_at < ${TO})::int as orders,
-               coalesce(sum(total_paise) filter (where payment_status in ${PAID} and placed_at >= ${FROM} and placed_at < ${TO}), 0)::bigint as paise
+               count(distinct order_id) filter (where not wa and payment_status in ${PAID} and placed_at >= ${FROM} and placed_at < ${TO})::int as orders,
+               coalesce(sum(total_paise) filter (where not wa and payment_status in ${PAID} and placed_at >= ${FROM} and placed_at < ${TO}), 0)::bigint as paise
           from bo group by pkey
       )
       select coalesce(nullif((select l.campaign from contest_leads l where ${R('l.phone')} = b.pkey and coalesce(l.campaign, '') <> ''
@@ -102,29 +110,30 @@ export async function campaignReportData({ query = defaultQuery, now = new Date(
        group by 1`),
     metaLeads(fromDay, toDay),
   ])
-  return { from: fromDay, to: toDay, signups: signups.rows, formLeads: formLeads.rows, buyers: buyers.rows, meta }
+  return { from: fromDay, to: toDay, signups: signups.rows, formLeads: formLeads.rows, carts: carts.rows, buyers: buyers.rows, meta }
 }
 
 /** One row per campaign, biggest first, with a total. Pure. */
-export function campaignRows({ signups, formLeads, buyers, meta }) {
+export function campaignRows({ signups, formLeads, carts = [], buyers, meta }) {
   const idToName = new Map((meta || []).map((m) => [m.id, m.name]))
   const rows = new Map()
   const row = (campaign) => {
     const name = idToName.get(String(campaign).trim()) || String(campaign).trim() || NO_CAMPAIGN
     const key = norm(name)
-    if (!rows.has(key)) rows.set(key, { campaign: name, signups: 0, leads: 0, purchases: 0, paise: 0 })
+    if (!rows.has(key)) rows.set(key, { campaign: name, signups: 0, leads: 0, carts: 0, purchases: 0, paise: 0 })
     return rows.get(key)
   }
   for (const r of signups) row(r.campaign).signups += Number(r.n)
   if (meta) for (const m of meta) { if (m.leads) row(m.name).leads += m.leads }
   else for (const r of formLeads) row(r.campaign).leads += Number(r.n)
+  for (const r of carts) row(r.campaign).carts += Number(r.n)
   for (const r of buyers) { const x = row(r.campaign); x.purchases += Number(r.orders); x.paise += Number(r.paise) }
 
   const list = [...rows.values()]
-    .filter((r) => r.signups || r.leads || r.purchases)
+    .filter((r) => r.signups || r.leads || r.carts || r.purchases)
     .sort((a, b) => (a.campaign === NO_CAMPAIGN) - (b.campaign === NO_CAMPAIGN) || (b.signups + b.leads) - (a.signups + a.leads) || b.paise - a.paise)
-  const total = list.reduce((t, r) => ({ campaign: 'Total', signups: t.signups + r.signups, leads: t.leads + r.leads, purchases: t.purchases + r.purchases, paise: t.paise + r.paise }),
-    { campaign: 'Total', signups: 0, leads: 0, purchases: 0, paise: 0 })
+  const total = list.reduce((t, r) => ({ campaign: 'Total', signups: t.signups + r.signups, leads: t.leads + r.leads, carts: t.carts + r.carts, purchases: t.purchases + r.purchases, paise: t.paise + r.paise }),
+    { campaign: 'Total', signups: 0, leads: 0, carts: 0, purchases: 0, paise: 0 })
   return { rows: list, total }
 }
 
@@ -140,7 +149,7 @@ export function campaignReportEmail(data, { slotLabel = '' } = {}) {
   const leadNote = data.meta ? 'Lead-form leads as counted by Meta.' : 'Lead-form leads as received in Sales Daddy (Meta was not reachable).'
   const subject = `Meta campaigns report: ${period}${slotLabel ? ' (' + slotLabel + ')' : ''}`
 
-  const textRow = (r) => `${r.campaign}\n  Sign-ups ${n(r.signups)} · Leads ${n(r.leads)} · Purchases ${n(r.purchases)} · Revenue ${formatInr(r.paise)}`
+  const textRow = (r) => `${r.campaign}\n  Sign-ups ${n(r.signups)} · Leads ${n(r.leads)} · Add to cart ${n(r.carts)} · Purchases ${n(r.purchases)} · Revenue ${formatInr(r.paise)}`
   const text = `Meta campaigns, ${period} (month so far)\n\n${rows.map(textRow).join('\n')}\n\n${textRow(total)}\n\n${leadNote}\n` +
     'Purchases: paid orders this month from buyers who came from Meta (their sign-up, else their first tagged order).'
 
@@ -149,7 +158,7 @@ export function campaignReportEmail(data, { slotLabel = '' } = {}) {
   const num = td + 'text-align:right;white-space:nowrap;'
   const tr = (r, bold = false) => {
     const b = bold ? 'font-weight:bold;background:#f6f0e6;' : ''
-    return `<tr><td style="${td}${b}">${esc(r.campaign)}</td><td style="${num}${b}">${n(r.signups)}</td><td style="${num}${b}">${n(r.leads)}</td>` +
+    return `<tr><td style="${td}${b}">${esc(r.campaign)}</td><td style="${num}${b}">${n(r.signups)}</td><td style="${num}${b}">${n(r.leads)}</td><td style="${num}${b}">${n(r.carts)}</td>` +
       `<td style="${num}${b}">${n(r.purchases)}</td><td style="${num}${b}">${esc(formatInr(r.paise))}</td></tr>`
   }
   const html = `<!DOCTYPE html><html><body style="margin:0;padding:20px;background:#faf7f2;font-family:Arial,Helvetica,sans-serif;">
@@ -158,11 +167,12 @@ export function campaignReportEmail(data, { slotLabel = '' } = {}) {
 <p style="margin:0 0 16px;color:#6b5d52;font-size:13px;">${esc(period)} (month so far)${slotLabel ? ' · sent ' + esc(slotLabel) : ''}</p>
 <table style="border-collapse:collapse;width:100%;">
 <tr><th style="${th}text-align:left;">Campaign</th><th style="${th}text-align:right;">Website sign-ups</th><th style="${th}text-align:right;">Lead-form leads</th>` +
-`<th style="${th}text-align:right;">Purchases</th><th style="${th}text-align:right;">Revenue</th></tr>
+`<th style="${th}text-align:right;">Add to cart</th><th style="${th}text-align:right;">Purchases</th><th style="${th}text-align:right;">Revenue</th></tr>
 ${rows.map((r) => tr(r)).join('\n')}
 ${tr(total, true)}
 </table>
 <p style="margin:14px 0 0;color:#6b5d52;font-size:12px;line-height:1.5;">${esc(leadNote)}<br>
+Add to cart: people who clicked that campaign's ad and added rice to the cart in that visit, whether they bought or not.<br>
 Purchases: paid orders this month from buyers who came from Meta (their sign-up, else their first tagged order), under the campaign they signed up from.</p>
 </div></body></html>`
   return { subject, text, html, template: 'campaign_report' }

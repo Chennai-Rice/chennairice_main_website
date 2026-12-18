@@ -11,6 +11,7 @@
 import { query } from '../db.js'
 import { httpError, str } from './util.js'
 import { audit } from './staff.js'
+import { orderSource } from './wa-campaign.js'
 
 export const RICE_TYPES = ['raw', 'idli', 'boiled']
 const TARGET_KEY = 'analyst_monthly_kg_target'
@@ -84,7 +85,7 @@ async function sales(p, rice, detail = true) {
     query(`select (o.placed_at at time zone 'Asia/Kolkata')::date::text as day, count(distinct o.id)::int as orders,
                   sum(i.line_total_paise)::bigint as paise, sum(i.pack_kg * i.quantity)::float as kg
              ${items} group by 1 order by 1`, args),
-    query(`select coalesce(nullif(o.traffic_source, ''), 'direct') as source, count(*)::int as orders, sum(o.total_paise)::bigint as paise
+    query(`select ${orderSource()} as source, count(*)::int as orders, sum(o.total_paise)::bigint as paise
              from orders o where o.id in (select distinct o.id ${items}) group by 1 order by paise desc`, args),
   ])
   const itemTotal = byProduct.rows.reduce((s, r) => s + num(r.paise), 0) || 1

@@ -15,6 +15,7 @@
 // proof of an ad (Facebook adds it to ordinary post links too), so a Meta
 // visit counts as an ad when the link says utm_medium=paid (or cpc, ads…).
 import { httpError, str } from './util.js'
+import { orderSource, isWaCampaign } from './wa-campaign.js'
 import { otpEnabled, sendOtp, verifyOtp } from './otp.js'
 import { pushCrmLead, CRM_TAGS } from '../crm.js'
 import { recordSignup, sendNeodoveLeads } from '../neodove.js'
@@ -29,6 +30,7 @@ export const SOURCES = {
   instagram: 'Instagram (not an ad)',
   google_search: 'Google search',
   whatsapp: 'WhatsApp',
+  whatsapp_campaign: 'WhatsApp campaign',
   expo: 'Expo QR',
   other_website: 'Other website',
   direct: 'Direct / typed the address',
@@ -180,7 +182,7 @@ export async function sourcesReport(db, { days, from, to, product = '' } = {}) {
   const slug = str(product)
 
   const { rows: orders } = await db.query(
-    `select coalesce(o.traffic_source, 'direct') as source, coalesce(o.traffic_campaign, '') as campaign,
+    `select ${orderSource()} as source, coalesce(o.traffic_campaign, '') as campaign,
             coalesce(o.traffic_ad, '') as ad,
             count(*)::int as checkouts,
             count(*) filter (where o.payment_status = any($3))::int as orders,
@@ -242,7 +244,7 @@ export async function sourceOrders(db, { days, from, to, source, campaign = '', 
                from order_items i where i.order_id = o.id) as items
        from orders o
       where o.payment_status = any($5)
-        and coalesce(o.traffic_source, 'direct') = $2 and coalesce(o.traffic_campaign, '') = $3 and coalesce(o.traffic_ad, '') = $4
+        and ${orderSource()} = $2 and coalesce(o.traffic_campaign, '') = $3 and coalesce(o.traffic_ad, '') = $4
         and ${inRange('o.created_at', 1, 7)}
         and ($6 = '' or exists (select 1 from order_items i join product_variants v on v.id = i.variant_id
                                  join products p on p.id = v.product_id where i.order_id = o.id and p.slug = $6))
@@ -262,14 +264,14 @@ export async function sourcePeople(db, { days, from, to, sources = '', product =
   const list = String(sources || '').split(',').map((s) => s.trim()).filter((s) => SOURCES[s])
   const { rows } = await db.query(
     `select o.order_number, o.created_at, o.placed_at, o.contact_name, o.contact_phone, o.contact_email, o.total_paise,
-            o.status, o.payment_status, coalesce(o.traffic_source, 'direct') as source,
+            o.status, o.payment_status, ${orderSource()} as source,
             coalesce(o.traffic_campaign, '') as campaign, coalesce(o.traffic_ad, '') as ad,
             (o.shipping_address->>'city') as city,
             (select string_agg(i.product_name || ' ' || trim(to_char(i.pack_kg, 'FM999')) || ' kg × ' || i.quantity, ', ')
                from order_items i where i.order_id = o.id) as items
        from orders o
       where ${inRange('o.created_at', 1, 4)}
-        and (cardinality($2::text[]) = 0 or coalesce(o.traffic_source, 'direct') = any($2))
+        and (cardinality($2::text[]) = 0 or ${orderSource()} = any($2))
         and ($3 = '' or exists (select 1 from order_items i join product_variants v on v.id = i.variant_id
                                  join products p on p.id = v.product_id where i.order_id = o.id and p.slug = $3))
       order by o.created_at desc limit 500`,
@@ -421,9 +423,39 @@ export function channelKey(source, campaign = '') {
   // A Google Merchant Center (Shopping) buyer counts as a Google Ads customer (owner, 13 Nov 2026).
   if (s === 'google_ads' || s === 'google_shopping') return 'google_ads'
   if (s === 'google_search') return 'google_search'
-  if (s === 'whatsapp' || s === 'whatsapp_chat') return 'whatsapp'
+  if (s === 'whatsapp' || s === 'whatsapp_chat' || s === 'whatsapp_campaign') return 'whatsapp'
   if (s === 'direct') return 'direct'
   return 'other'
+}
+
+/**
+ * Orders in the period that a telecaller converted (telecallers.js), per channel: the channel the buyer first signed up
+ * from (website sign-up, else a Meta lead form), else the order's own link. null when the calls could not be read.
+ */
+async function telecallerConverted(db, range) {
+  try {
+    const { telecallerAttribution } = await import('./telecallers.js')
+    const ids = [...(await telecallerAttribution({ query: db.query.bind(db) })).byOrder.keys()]
+    const by = Object.fromEntries(CHANNEL_ORDER.map((k) => [k, 0]))
+    if (!ids.length) return by
+    const ten = (c) => `right(regexp_replace(coalesce(${c}, ''), '[^0-9]', '', 'g'), 10)`
+    const { rows } = await db.query(
+      `select o.traffic_source, o.traffic_campaign, ${isWaCampaign()} as wa, l.source as lead_source, l.campaign as lead_campaign,
+              exists (select 1 from lead_forms f where ${ten('f.mobile')} = ${ten('o.contact_phone')}) as has_form
+         from orders o
+         left join lateral (select source, campaign from contest_leads c
+                             where ${ten('c.phone')} = ${ten('o.contact_phone')} order by c.created_at limit 1) l on true
+        where o.id = any($3::uuid[]) and ${inRange('o.created_at', 1, 2)}`,
+      [range.from, range.to, ids])
+    for (const r of rows) {
+      const signedUp = r.lead_source && r.lead_source !== 'direct'
+      by[r.wa ? 'whatsapp' : signedUp ? channelKey(r.lead_source, r.lead_campaign) : r.has_form ? 'meta' : channelKey(r.traffic_source, r.traffic_campaign)] += 1
+    }
+    return by
+  } catch (err) {
+    console.error('[channels] telecaller conversions:', err.message)
+    return null
+  }
 }
 
 export async function channelReport(db, { days, from, to } = {}) {
@@ -485,6 +517,11 @@ export async function channelReport(db, { days, from, to } = {}) {
   }
   total.conversion = total.leads ? Math.round((total.converted / total.leads) * 1000) / 10 : null
   total.aov = total.orders ? Math.round(total.revenue / total.orders) : null
+  const called = await telecallerConverted(db, range)
+  if (called) {
+    for (const c of columns) c.telecallerConverted = called[c.key]
+    total.telecallerConverted = sum('telecallerConverted')
+  }
   // Meta's own count for the same dates (Ads Manager's "Website purchases", its attribution: clicks and views,
   // any device), next to ours. Needs META_ADS_TOKEN; a Meta error never breaks the report.
   let meta = { connected: false }

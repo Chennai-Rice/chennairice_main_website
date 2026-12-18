@@ -1,3 +1,4 @@
+import { isWaCampaign, orderSource } from './wa-campaign.js'
 // Customer checkout journeys (migration 029): Add to cart → Proceed to
 // checkout → Details filled → Continue to payment → Cancelled / Failed or
 // Purchased. The shop sends one step at a time (POST /api/journey); /admin →
@@ -133,6 +134,7 @@ const EFFECTIVE = `case when o.payment_status in ('paid', 'partially_refunded') 
 // Where a journey came from, as a channel (the same channels as Ad campaigns): the order's classified source
 // when there is an order, otherwise the journey's own link tag (utm_source: ig, fb, google, whatsapp…).
 const CHANNEL_SQL = `(case
+  when ${isWaCampaign()} then 'whatsapp'
   when coalesce(o.traffic_source, '') <> '' then (case
     when o.traffic_source like 'meta_ads%' or (o.traffic_source in ('facebook', 'instagram') and coalesce(o.traffic_campaign, '') <> '') then 'meta'
     when o.traffic_source in ('google_ads', 'google_shopping') then 'google_ads'
@@ -150,7 +152,7 @@ const CHANNELS = ['meta', 'google_ads', 'google_search', 'whatsapp', 'direct', '
 const RAW_LABEL = { ig: 'Instagram', instagram: 'Instagram', fb: 'Facebook', facebook: 'Facebook', an: 'Audience Network', msg: 'Messenger', google: 'Google', whatsapp: 'WhatsApp', wa: 'WhatsApp' }
 const ORDER_LABEL = {
   meta_ads_facebook: 'Meta ad · Facebook', meta_ads_instagram: 'Meta ad · Instagram', meta_ads: 'Meta ad', google_ads: 'Google Ads',
-  google_shopping: 'Merchant Center', google_search: 'Google search', whatsapp: 'WhatsApp', facebook: 'Facebook', instagram: 'Instagram', other_website: 'Other website', direct: 'Direct',
+  google_shopping: 'Merchant Center', google_search: 'Google search', whatsapp: 'WhatsApp', whatsapp_campaign: 'WhatsApp campaign', facebook: 'Facebook', instagram: 'Instagram', other_website: 'Other website', direct: 'Direct',
 }
 
 export async function listJourneys(q = {}) {
@@ -181,7 +183,7 @@ export async function listJourneys(q = {}) {
   const [{ rows }, { rows: [f] }, { rows: [{ n }] }, { rows: byChannel }] = await Promise.all([
     query(
       `select j.*, ${EFFECTIVE} as outcome, o.status as order_status, ${CHANNEL_SQL} as channel,
-              o.traffic_source as order_source, o.traffic_campaign as order_campaign, o.traffic_ad as order_ad
+              case when o.id is null then null else ${orderSource()} end as order_source, o.traffic_campaign as order_campaign, o.traffic_ad as order_ad
          from checkout_journeys j left join orders o on o.id = j.order_id
         where ${where.join(' and ')}
         order by j.updated_at desc limit ${limit} offset ${offset}`, params),

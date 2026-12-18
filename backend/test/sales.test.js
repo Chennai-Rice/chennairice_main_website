@@ -835,7 +835,7 @@ test('warehouse panel phase 1: dashboard, packing, dispatch with details, delive
   const { session: a } = await buy([{ id: 'rudra', qty: 2 }], buyer({ name: 'Panel One', email: 'panel1@example.com', city: 'Erode' }))
   const { session: b } = await buy([{ id: 'rudra', qty: 1 }], buyer({ name: 'Panel Two', email: 'panel2@example.com', state: 'Kerala', city: 'Kochi', pincode: '682001' }))
 
-  // Dashboard: counts for everyone; amounts only for the owner.
+  // Dashboard: counts and each order's price for warehouse staff too; no other money.
   const dw = await api('GET', '/api/admin/warehouse/dashboard', { token: wh })
   assert.equal(dw.status, 200, JSON.stringify(dw.body))
   assert.ok(dw.body.counts.toDispatch >= 2)
@@ -843,13 +843,13 @@ test('warehouse panel phase 1: dashboard, packing, dispatch with details, delive
   // 14 days of history for the cards' bars, today last, with today's orders counted.
   assert.equal(dw.body.daily.length, 14)
   assert.ok(dw.body.daily.at(-1).orders >= 2, JSON.stringify(dw.body.daily.at(-1)))
-  assert.ok(dw.body.recentOrders.length > 0 && dw.body.recentOrders.every((o) => o.total === undefined))
+  assert.ok(dw.body.recentOrders.length > 0 && dw.body.recentOrders.every((o) => typeof o.total === 'number'))
   const dOwner = await api('GET', '/api/admin/warehouse/dashboard', { token: OWNER })
   assert.ok(dOwner.body.recentOrders.some((o) => typeof o.total === 'number'))
   const ordersOwner = await api('GET', '/api/admin/warehouse/orders?tab=all&q=Panel', { token: OWNER })
   assert.ok(ordersOwner.body.orders.every((o) => typeof o.total === 'number'))
   const ordersWh = await api('GET', '/api/admin/warehouse/orders?tab=all&q=Panel', { token: wh })
-  assert.ok(ordersWh.body.orders.every((o) => o.total === undefined))
+  assert.ok(ordersWh.body.orders.every((o) => typeof o.total === 'number'))
 
   // Pick list for what is waiting.
   const pick = await api('GET', '/api/admin/warehouse/pick-list?tab=ready&q=Panel', { token: wh })

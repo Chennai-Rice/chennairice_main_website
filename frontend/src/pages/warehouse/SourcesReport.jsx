@@ -30,7 +30,7 @@ const GOOGLE_SUFFIX = 'utm_source=google&utm_medium=cpc&utm_campaign={campaignid
 
 const TONE = {
   meta_ads_facebook: '#1877f2', meta_ads_instagram: '#d6249f', meta_ads: '#5b6cf0', google_ads: '#34a853', google_shopping: '#fbbc04',
-  facebook: '#7aa7f5', instagram: '#f08ac8', google_search: '#8bc79a', whatsapp: '#25d366', whatsapp_chat: '#128c7e', expo: '#c08a2d', other_website: '#b49a6a', direct: '#8a7766',
+  facebook: '#7aa7f5', instagram: '#f08ac8', google_search: '#8bc79a', whatsapp: '#25d366', whatsapp_campaign: '#075e54', whatsapp_chat: '#128c7e', expo: '#c08a2d', other_website: '#b49a6a', direct: '#8a7766',
 }
 
 // The channel filter: each button stands for these source keys.
@@ -38,7 +38,7 @@ const CHANNELS = [
   { key: '', label: 'All' },
   { key: 'meta', label: 'Meta ads', sources: ['meta_ads_instagram', 'meta_ads_facebook', 'meta_ads'] },
   { key: 'google', label: 'Google', sources: ['google_ads', 'google_shopping', 'google_search'] },
-  { key: 'whatsapp', label: 'WhatsApp', sources: ['whatsapp', 'whatsapp_chat'] },
+  { key: 'whatsapp', label: 'WhatsApp', sources: ['whatsapp', 'whatsapp_campaign', 'whatsapp_chat'] },
   { key: 'social', label: 'Instagram / Facebook (not ads)', sources: ['instagram', 'facebook'] },
   { key: 'direct', label: 'Direct', sources: ['direct'] },
   { key: 'other', label: 'Other (websites, Expo QR)', sources: ['other_website', 'expo'] },
@@ -167,6 +167,7 @@ const PLATFORMS = {
     { label: 'Google search (not an ad)', sources: ['google_search'] },
   ],
   whatsapp: [
+    { label: 'WhatsApp campaigns', sources: ['whatsapp_campaign'] },
     { label: 'WhatsApp messages and links', sources: ['whatsapp'] },
     { label: 'WhatsApp chats', sources: ['whatsapp_chat'] },
   ],

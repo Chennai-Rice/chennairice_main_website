@@ -12,7 +12,7 @@ const KPIS = [
   { key: 'cancelled', label: 'Cancelled', note: 'Cancelled orders', icon: 'cancel', tone: 'pink' },
 ]
 
-const EMPTY = { q: '', date: '', from: '', to: '', payment: '', pack: '', state: '', delivery: '', abandoned: false }
+const EMPTY = { q: '', date: '', from: '', to: '', payment: '', pack: '', state: '', delivery: '', telecaller: '', purchase: '', abandoned: false }
 const REFRESH_MS = 30000
 
 // Rows the checkbox and bulk actions can change.
@@ -32,7 +32,7 @@ function dateRange(f) {
 function queryString(status, sort, f, extra = {}) {
   const p = new URLSearchParams({ tab: status, sort })
   const { from, to } = dateRange(f)
-  for (const [k, v] of Object.entries({ q: f.q.trim(), payment: f.payment, pack: f.pack, state: f.state, delivery: f.delivery, abandoned: f.abandoned ? '1' : '', from, to, ...extra })) {
+  for (const [k, v] of Object.entries({ q: f.q.trim(), payment: f.payment, pack: f.pack, state: f.state, delivery: f.delivery, telecaller: f.telecaller, purchase: f.purchase, abandoned: f.abandoned ? '1' : '', from, to, ...extra })) {
     if (v !== '' && v != null) p.set(k, v)
   }
   return p.toString()
@@ -228,7 +228,7 @@ export default function OrdersView({ status, onStatus, prefs, say, onAuthError, 
   }, [focusQuery])
 
   const qs = useMemo(
-    () => queryString(status, sort, filters, { limit: pageSize, offset: (page - 1) * pageSize }),
+    () => queryString(status, sort, filters, { limit: pageSize, offset: (page - 1) * pageSize, telecallers: '1' }),
     [status, sort, filters, page, pageSize]
   )
 
@@ -528,6 +528,34 @@ export default function OrdersView({ status, onStatus, prefs, say, onAuthError, 
               </select>
             </span>
           </label>
+          {/* Orders a telecaller converted: marked as ordered in NeoDove, and paid (owner, 16 Dec 2026; telecallers.js). */}
+          <label className="wh-filter">
+            <span>Telecaller</span>
+            <span className="wh-select">
+              <select value={filters.telecaller} onChange={set('telecaller')}>
+                <option value="">All orders</option>
+                <option value="*">All telecallers ({(data.telecallers?.people || []).reduce((t, p) => t + p.converted, 0)})</option>
+                {(data.telecallers?.names || []).map((n) => (
+                  <option key={n} value={n}>{n} ({data.telecallers.people.find((p) => p.name === n)?.converted || 0})</option>
+                ))}
+                <option value="none">
+                  {{ meta_customer: 'None – direct Meta', google_customer: 'None – direct Google', whatsapp_campaign: 'None – WhatsApp campaign' }[filters.purchase] || 'None'}
+                  {data.telecallers ? ` (${data.telecallers.none})` : ''}
+                </option>
+              </select>
+            </span>
+          </label>
+          <label className="wh-filter">
+            <span>Platform</span>
+            <span className="wh-select">
+              <select value={filters.purchase} onChange={set('purchase')}>
+                <option value="">All platforms</option>
+                {[['meta_customer', 'Meta ads'], ['google_customer', 'Google Ads'], ['whatsapp_campaign', 'WhatsApp campaign']].map(([key, name]) => (
+                  <option key={key} value={key}>{name}{data.platformCounts ? ` (${data.platformCounts[key]})` : ''}</option>
+                ))}
+              </select>
+            </span>
+          </label>
           <label className="wh-filter">
             <span>Sort by</span>
             <span className="wh-select">
@@ -658,6 +686,11 @@ export default function OrdersView({ status, onStatus, prefs, say, onAuthError, 
                 <span role="cell" className="wh-td-customer">
                   <strong>{o.customer.name}</strong>
                   <a className="wh-phone" href={telHref(o.customer.phone)}>{o.customer.phone}</a>
+                  {(o.telecaller || o.waCampaign) && (
+                    <span className="wh-tc-badge wh-tc-badge--converted" title={o.telecaller?.remark ? `Remark: ${o.telecaller.remark}` : ''}>
+                      {o.waCampaign && o.telecaller ? `WhatsApp + Telecaller (${o.telecaller.name})` : o.waCampaign ? 'WhatsApp campaign' : `${o.telecaller.name} · Converted`}
+                    </span>
+                  )}
                 </span>
                 <span role="cell" className="wh-td-address">
                   <Icon name="pin" size={15} className="wh-pin" />

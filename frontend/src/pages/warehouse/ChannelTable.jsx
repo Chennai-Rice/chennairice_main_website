@@ -13,7 +13,7 @@ const ROWS = [
   { key: 'orders', label: 'Orders', fmt: (c) => num(c.orders) },
   { key: 'visits', label: 'Website visits', fmt: (c) => num(c.visits) },
   { key: 'leads', label: 'Leads', dot: '#f0a95b', bold: true, fmt: (c) => num(c.leads) },
-  { key: 'converted', label: 'Converted', dot: '#3fb37f', bold: true, fmt: (c) => (c.leads ? String(c.converted) : '–') },
+  { key: 'telecallerConverted', label: 'Telecaller converted', dot: '#7a5af5', bold: true, fmt: (c) => (c.telecallerConverted == null ? '–' : String(c.telecallerConverted)) },
   { key: 'convertedRevenue', label: 'Converted revenue', fmt: (c) => (c.leads ? (c.convertedRevenue ? inr(c.convertedRevenue) : '₹0') : '–') },
   { key: 'notConverted', label: 'Not converted', dot: '#d9466f', bold: true, fmt: (c) => (c.leads ? String(c.notConverted) : '–') },
   { key: 'conversion', label: 'Lead conversion', fmt: (c) => (c.conversion == null ? '–' : c.conversion + '%') },
@@ -55,7 +55,7 @@ export default function ChannelTable({ rq, range, say, onAuthError }) {
           <h2 className="wh-panel-title">All-in-one report</h2>
           <p className="wh-muted wh-small">
             Every channel side by side, {range.from === range.to ? range.from : `${range.from} to ${range.to}`}. Leads are contest sign-ups,
-            Meta lead forms, WhatsApp chats and expo QR (one per mobile); converted = paid an order after becoming a lead.
+            Meta lead forms, WhatsApp chats and expo QR (one per mobile); converted = paid an order after becoming a lead. Telecaller converted = paid orders a telecaller marked as ordered in NeoDove.
           </p>
         </div>
         <button type="button" className="wh-btn wh-btn--outline" onClick={csv} disabled={!data}>Download CSV</button>

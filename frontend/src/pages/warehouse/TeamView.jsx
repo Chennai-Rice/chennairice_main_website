@@ -5,7 +5,7 @@ import { Icon } from './shared.jsx'
 // Who can sign in to /warehouse, and with what role. Owners and admins only
 // (staff.manage); the backend enforces the same rules again.
 const ROLES = [
-  { key: 'warehouse', label: 'Warehouse staff', note: 'Orders to dispatch, tracking upload. No prices.' },
+  { key: 'warehouse', label: 'Warehouse staff', note: 'Orders to dispatch, tracking upload. Sees the price of each order, no revenue or reports.' },
   { key: 'dispatch', label: 'Dispatch', note: 'Packing, dispatch and deliveries.' },
   { key: 'sales', label: 'Sales', note: 'Orders, customers, cancellations and refunds.' },
   { key: 'inventory', label: 'Inventory', note: 'Stock, products and prices.' },
@@ -17,7 +17,7 @@ const ROLES = [
   { key: 'blog', label: 'Blog writer', note: 'Signs in at /admin with an email and password and opens the Journal (write, preview and publish blog posts). Nothing else. The password is set with db/create-blog-writer.js.' },
   { key: 'mis', label: 'MIS dashboard', note: 'Signs in at /admin with an email and password and opens the MIS dashboard (leads from the MIS Google Sheet). Nothing else. The password is set with db/create-password-login.js.' },
   { key: 'performance', label: 'Performance (Analyst)', note: 'Opens /admin → Analyst, Customers, Business Advisor, Checkout journeys, Reports and Ad campaigns. No orders, stock, settings or team. Signs in at /admin with an email and password (set with db/create-password-login.js, LOGIN_ROLE performance), or with Google.' },
-  { key: 'whatsapp', label: 'WhatsApp only (Telesales)', note: 'Opens /whatsappbot (inbox, contacts, templates, broadcasts, bot) with Google sign-in. No orders pages, money, settings or team.' },
+  { key: 'whatsapp', label: 'WhatsApp only (Telesales)', note: 'Opens /whatsappbot (inbox, contacts, templates, broadcasts, bot) with Google sign-in. Sees the price of a customer’s orders in a chat. No orders pages, revenue, settings or team.' },
   { key: 'owner', label: 'Owner', note: 'Everything. Only an owner can add another owner.' },
 ]
 const LABEL = Object.fromEntries(ROLES.map((r) => [r.key, r.label]))

@@ -9,6 +9,7 @@ import { query as defaultQuery } from '../db.js'
 import { queueEmail, staffRecipients } from './email.js'
 import { SOURCES } from './attribution.js'
 import { formatInr, istDateStamp } from './util.js'
+import { orderSource } from './wa-campaign.js'
 
 export const DIGEST_HOUR_IST = 9
 const LAST_KEY = 'staff_digest_last_at'
@@ -29,7 +30,7 @@ const when = (d) => new Date(d).toLocaleString('en-IN', { timeZone: 'Asia/Kolkat
 export async function buildDigest(from, to, query = defaultQuery) {
   const { rows: sales } = await query(
     `select o.order_number, o.contact_name, o.contact_phone, o.total_paise, o.placed_at,
-            o.traffic_source, o.traffic_campaign, o.traffic_ad,
+            ${orderSource()} as traffic_source, o.traffic_campaign, o.traffic_ad,
             (select count(*)::int from orders p
               where p.customer_id = o.customer_id and p.id <> o.id and p.payment_status in ('paid', 'partially_refunded', 'refunded')
                 and p.placed_at < o.placed_at) as earlier

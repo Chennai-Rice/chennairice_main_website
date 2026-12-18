@@ -6,6 +6,8 @@
 import { query } from '../db.js'
 import { httpError, str, parseTrackingRef, phoneKey } from './util.js'
 import { PACK_DEALS } from './deals.js'
+import { telecallerAttribution } from './telecallers.js'
+import { isWaCampaign } from './wa-campaign.js'
 
 // Status tabs, in the order the work happens. "To dispatch" also takes
 // orders confirmed or packed from the office screens.
@@ -142,12 +144,47 @@ function shapeRow(r) {
   }
 }
 
+// The Platform filter (owner, 16 Dec 2026), two ways per platform, paid orders only:
+//   <platform>           direct: the order was placed through that platform's link (channelKey() in attribution.js,
+//                        which the Ad campaigns page counts by)
+//   <platform>_customer  the buyer first came from that platform (their sign-up's source, else their first tagged
+//                        order; a Meta lead-form lead is Meta, as on the Ad campaigns page), however they came back to order
+const PAID_ORDER = `o.payment_status in ('paid', 'partially_refunded') and o.status not in ('cancelled', 'returned')`
+const TEN = (c) => `right(regexp_replace(coalesce(${c}, ''), '[^0-9]', '', 'g'), 10)`
+const direct = (match) => `${PAID_ORDER}
+  and coalesce(o.traffic_campaign, '') !~* '\\{\\{|<(campaign|ad)[-_ ]?(name|id)>' and (${match})`
+const customer = (match) => `${PAID_ORDER}
+  and o.customer_id in (
+    with bo as (
+      select c.id as customer_id, mo.placed_at, mo.traffic_source, coalesce(nullif(${TEN('c.phone')}, ''), 'id:' || c.id::text) as pkey
+        from customers c join orders mo on mo.customer_id = c.id
+       where mo.status <> 'pending_payment' and exists (select 1 from order_items mi where mi.order_id = mo.id)
+    ), b as (
+      select pkey, coalesce(nullif((select l.source from contest_leads l where ${TEN('l.phone')} = bo.pkey order by l.created_at limit 1), 'direct'),
+             case when exists (select 1 from lead_forms lf where ${TEN('lf.mobile')} = bo.pkey) then 'meta_ads' end,
+             (array_agg(traffic_source order by (traffic_source is not null and traffic_source <> 'direct') desc, placed_at asc nulls last))[1]) as source
+        from bo group by pkey
+    )
+    select bo.customer_id from bo join b using (pkey) where ${match})`
+const GOOGLE = `in ('google_ads', 'google_shopping')`
+const WHATSAPP = `in ('whatsapp', 'whatsapp_chat')`
+const WA_CAMPAIGN = isWaCampaign()
+const PURCHASE_FILTERS = {
+  whatsapp_campaign: WA_CAMPAIGN,
+  meta: direct(`o.traffic_source like 'meta\\_ads%' or (o.traffic_source in ('facebook', 'instagram') and btrim(coalesce(o.traffic_campaign, '')) <> '')`),
+  meta_customer: `${customer(`b.source ~ '^meta_ads' or b.source in ('facebook', 'instagram')`)} and not (${WA_CAMPAIGN})`,
+  google: direct(`o.traffic_source ${GOOGLE}`),
+  google_customer: `${customer(`b.source ${GOOGLE}`)} and not (${WA_CAMPAIGN})`,
+  whatsapp: direct(`o.traffic_source ${WHATSAPP}`),
+  whatsapp_customer: customer(`b.source ${WHATSAPP}`),
+}
+
 /**
  * One page of the list for the current tab and filters, plus a count for
  * every tab under the same filters (so the page knows when it has them all).
  * `limit`/`offset` page through; the CSV export passes a large limit.
  */
-export async function listWarehouseOrders(f = {}, { maxLimit = MAX_PAGE, money = false } = {}) {
+export async function listWarehouseOrders(f = {}, { maxLimit = MAX_PAGE, money = false, revenue = false } = {}) {
   const tab = TABS[f.tab] ? f.tab : 'to_dispatch'
   const sort = f.sort === 'newest' ? 'desc' : 'asc'
   const limit = Math.min(Math.max(Number(f.limit) || PAGE, 1), maxLimit)
@@ -155,12 +192,44 @@ export async function listWarehouseOrders(f = {}, { maxLimit = MAX_PAGE, money =
 
   const params = []
   const where = filterSql(f, params)
+
+  let platformCounts = null
+  if (f.telecallers === '1') {
+    const base = where.join(' and ')
+    const cols = Object.entries(PURCHASE_FILTERS).map(([k, sql]) => `count(*) filter (where ${sql})::int as ${k}`)
+    ;({ rows: [platformCounts] } = await query(`select ${cols.join(', ')} from orders o where ${base}`, params))
+  }
+  if (Object.hasOwn(PURCHASE_FILTERS, str(f.purchase))) where.push(PURCHASE_FILTERS[f.purchase])
+
+  // Telecaller filter, badges and summary (telecallers.js). Without it the list still works.
+  const wanted = str(f.telecaller)
+  let tc = null
+  if (wanted || f.telecallers === '1') {
+    try {
+      tc = await telecallerAttribution()
+    } catch (err) {
+      if (wanted) throw err
+      console.error('[telecallers]', err.message)
+    }
+  }
+  let summary = null
+  if (tc && f.telecallers === '1') summary = await telecallerSummary(tc, f, where.join(' and '), params, revenue)
+  if (wanted === 'none') {
+    // Paid orders no telecaller converted. With a Platform picked, these are that platform's direct purchases.
+    params.push([...tc.byOrder.keys()])
+    where.push(PAID_ORDER, `o.id <> all($${params.length}::uuid[])`)
+  } else if (wanted) {
+    const matched = [...tc.byOrder].filter(([, t]) => wanted === '*' || t.name === wanted).map(([id]) => id)
+    params.push(matched)
+    where.push(`o.id = any($${params.length}::uuid[])`)
+  }
   const base = where.join(' and ')
 
   const listParams = [...params, TABS[tab]]
   const { rows } = await query(
     `select o.id, o.order_number, o.shipment_id, o.status, o.payment_status, ${WHEN} as placed_at, o.shipped_at,
             o.contact_name, o.contact_phone, o.shipping_address, o.needs_attention, o.total_paise, o.shipping_paise, o.delivery_method, o.gift_note,
+            ${WA_CAMPAIGN} as wa_campaign,
             (select json_build_object('id', sh.id, 'method', sh.method, 'carrier', sh.carrier_name,
                     'trackingNumber', sh.tracking_number, 'lrNumber', sh.lr_number, 'vehicle', sh.vehicle_number,
                     'trackingUrl', sh.tracking_url, 'driverName', sh.driver_name, 'driverPhone', sh.driver_phone,
@@ -195,11 +264,39 @@ export async function listWarehouseOrders(f = {}, { maxLimit = MAX_PAGE, money =
   return {
     tab,
     // Amounts only for roles allowed to see money (owner, admin).
-    orders: rows.map((r) => ({ ...shapeRow(r), shipment: r.shipment, ...(money ? { total: Number(r.total_paise) / 100, deliveryCharge: Number(r.shipping_paise || 0) / 100 } : {}) })),
+    orders: rows.map((r) => ({ ...shapeRow(r), shipment: r.shipment, telecaller: tc?.byOrder.get(r.id) || null, waCampaign: Boolean(r.wa_campaign), ...(money ? { total: Number(r.total_paise) / 100, deliveryCharge: Number(r.shipping_paise || 0) / 100 } : {}) })),
     counts: tabCounts,
     offset,
     tabCount: tabCounts[tab],
     hasMore: offset + rows.length < tabCounts[tab],
+    ...(summary ? { telecallers: summary } : {}),
+    ...(platformCounts ? { platformCounts } : {}),
+  }
+}
+
+/** Orders per telecaller under the page's other filters, and the "marked ordered, no payment" remarks in its dates. */
+async function telecallerSummary(tc, f, base, params, revenue) {
+  const { rows } = await query(
+    `select o.id, o.total_paise from orders o where ${base} and o.payment_status in ('paid', 'partially_refunded') and o.status not in ('cancelled', 'returned')`,
+    params
+  )
+  const by = new Map()
+  let none = 0
+  for (const r of rows) {
+    const t = tc.byOrder.get(r.id)
+    if (!t) { none += 1; continue }
+    const x = by.get(t.name) || { name: t.name, converted: 0, ...(revenue ? { revenue: 0 } : {}) }
+    x.converted += 1
+    if (revenue) x.revenue += Number(r.total_paise) / 100
+    by.set(t.name, x)
+  }
+  const day = (ms) => new Date(ms + 330 * 60000).toISOString().slice(0, 10)
+  const toCheck = tc.toCheck.filter((c) => (!DATE.test(str(f.from)) || day(c.at) >= f.from) && (!DATE.test(str(f.to)) || day(c.at) <= f.to))
+  return {
+    people: [...by.values()].sort((a, b) => b.converted - a.converted),
+    names: [...new Set([...tc.byOrder.values()].map((t) => t.name))].sort(),
+    toCheck,
+    none,
   }
 }
 
@@ -293,7 +390,7 @@ export async function listWarehouseCustomers(f = {}, { maxLimit = 100 } = {}) {
   // Converted = has paid for an order. Everyone else (a sign-up who has not bought, or a buyer whose
   // payment never went through) is "not converted".
   const status = f.status === 'converted' ? 'converted' : f.status === 'not_converted' ? 'not_converted' : ''
-  const SOURCE_LABELS = ['Meta', 'Google Ads', 'Google search', 'WhatsApp', 'Expo QR', 'Other website', 'Direct']
+  const SOURCE_LABELS = ['Meta', 'Google Ads', 'Google search', 'WhatsApp', 'WhatsApp campaign', 'Expo QR', 'Other website', 'Direct']
   const source = SOURCE_LABELS.includes(f.source) ? f.source : ''
   let sourceSql = ''
   if (source) {
@@ -326,7 +423,7 @@ export async function listWarehouseCustomers(f = {}, { maxLimit = 100 } = {}) {
       select c.id, c.created_at as c_created, c.name, c.phone,
              -- A buyer who gave no email has a stand-in (m<mobile>@noemail.invalid, checkout.js): shown as none.
              case when c.email::text like '%@noemail.invalid' then null else c.email::text end as email, o.id as order_id,
-             o.placed_at, o.created_at, o.shipping_address->>'city' as city, o.ship_state, o.traffic_source, o.payment_status,
+             o.placed_at, o.created_at, o.shipping_address->>'city' as city, o.ship_state, o.traffic_source, o.payment_status, ${WA_CAMPAIGN} as wa,
              coalesce(nullif(right(regexp_replace(c.phone, '[^0-9]', '', 'g'), 10), ''), 'id:' || c.id::text) as pkey,
              (select sum(i.quantity) from order_items i where i.order_id = o.id) as packs
         from customers c
@@ -345,6 +442,7 @@ export async function listWarehouseCustomers(f = {}, { maxLimit = 100 } = {}) {
              min(placed_at) as first_order_at,
              -- Where they first came from: the contest sign-up if they made one, else their earliest tagged order.
              coalesce(
+               case when bool_or(wa) then 'whatsapp_campaign' end,
                nullif((select l.source from contest_leads l
                         where right(regexp_replace(l.phone, '[^0-9]', '', 'g'), 10) = bo.pkey limit 1), 'direct'),
                (array_agg(traffic_source order by (traffic_source is not null and traffic_source <> 'direct') desc, placed_at asc nulls last))[1]
@@ -383,6 +481,7 @@ export async function listWarehouseCustomers(f = {}, { maxLimit = 100 } = {}) {
                when source in ('google_ads', 'google_shopping') then 'Google Ads'
                when source = 'google_search' then 'Google search'
                when source = 'whatsapp' then 'WhatsApp'
+               when source = 'whatsapp_campaign' then 'WhatsApp campaign'
                when source = 'expo' then 'Expo QR'
                when source = 'other_website' then 'Other website'
                else 'Direct' end as src_label
